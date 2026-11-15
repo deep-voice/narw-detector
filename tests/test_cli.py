@@ -13,7 +13,7 @@ from narw_detector.spectrogram import RenderSpec
 from narw_detector.weights import load_model, read_config, save_model
 
 
-@pytest.mark.parametrize("module", ["detect", "train", "threshold", "mining.cli"])
+@pytest.mark.parametrize("module", ["detect", "train", "threshold", "mining.cli", "ravenmodel"])
 def test_each_cli_runs_as_a_module(module):
     r = subprocess.run([sys.executable, "-m", f"narw_detector.{module}", "--help"],
                        capture_output=True, text=True)

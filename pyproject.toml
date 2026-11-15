@@ -41,6 +41,7 @@ narw-detect = "narw_detector.detect:main"
 narw-train = "narw_detector.train:main"
 narw-threshold = "narw_detector.threshold:main"
 narw-mine = "narw_detector.mining.cli:main"
+narw-raven = "narw_detector.ravenmodel:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/narw_detector"]

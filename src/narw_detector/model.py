@@ -89,6 +89,14 @@ class FreqCNN(nn.Module):
         return self.freq_pool(self.features(x)).squeeze(2)              # (B, 4w, T')
 
 
+def zero_state(gru: nn.GRU, inp: torch.Tensor) -> torch.Tensor:
+    """A GRU's zero initial state, made from its (batch-first) input. Passing it explicitly lets a
+    traced model run on any device: the GRU's own default state stays on the device it was traced
+    on."""
+    directions = 2 if gru.bidirectional else 1
+    return inp.new_zeros(gru.num_layers * directions, inp.shape[0], gru.hidden_size)
+
+
 class DualStreamSed(nn.Module):
     """The released architecture, described in the module docstring. A slot's 77 local frames
     are resampled (nearest) onto its 77 or 78 output frames, so the output sits on the context
@@ -112,13 +120,15 @@ class DualStreamSed(nn.Module):
         slots = x.reshape(b, c, f, n_slots, SLOT_FRAMES).permute(0, 3, 1, 2, 4)
         local = self.local(slots.reshape(b * n_slots, c, f, SLOT_FRAMES))   # (B*S, 4w, 77)
         local = local.reshape(b, n_slots, *local.shape[1:])
-        context, _ = self.context_gru(self.context(x).transpose(1, 2))      # (B, T', 2w)
+        ctx = self.context(x).transpose(1, 2)
+        context, _ = self.context_gru(ctx, zero_state(self.context_gru, ctx))  # (B, T', 2w)
         n_out = int(context.shape[1])
         outs = []
         for j in range(n_slots):
             sl = slot_output_slice(n_in, n_out, j * SLOT_FRAMES, SLOT_FRAMES)
             loc = F.interpolate(local[:, j], size=sl.stop - sl.start, mode="nearest")
-            out, _ = self.gru(torch.cat([loc.transpose(1, 2), context[:, sl]], -1))
+            both = torch.cat([loc.transpose(1, 2), context[:, sl]], -1)
+            out, _ = self.gru(both, zero_state(self.gru, both))
             outs.append(out)
         out = torch.cat(outs, 1)
         assert out.shape[1] == context.shape[1], (out.shape, context.shape)

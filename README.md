@@ -12,7 +12,8 @@ The detector is a sound event detection network. It reads 60 s of audio at a tim
 context is there to help it tell a lone upcall from a humpback song unit that repeats every few
 seconds.
 
-This repository holds the detector and the code to train it on your own annotated recordings.
+This repository holds the detector, the code to train it on your own annotated recordings, and
+a package for Raven Intelligence.
 The trained weights are on the [releases page](https://github.com/deep-voice/narw-detector/releases).
 
 The model was trained on recordings and annotations from the NOAA Northeast Fisheries Science
@@ -88,8 +89,8 @@ uv sync --extra demo
 ```
 
 This creates the environment in `.venv`: the detector, its commands (`narw-detect`,
-`narw-train`, `narw-threshold`, `narw-mine`) and, from `--extra demo`, Jupyter and the plotting
-libraries for the demo notebook. Run the commands with `uv run` (for example
+`narw-train`, `narw-threshold`, `narw-mine`, `narw-raven`) and, from `--extra demo`, Jupyter and
+the plotting libraries for the demo notebook. Run the commands with `uv run` (for example
 `uv run narw-detect ...`), or activate the environment first with `source .venv/bin/activate`.
 
 Then download the model from the
@@ -101,9 +102,13 @@ curl -L -o model/config.json https://github.com/deep-voice/narw-detector/release
 curl -L -o model/weights.pt https://github.com/deep-voice/narw-detector/releases/download/v0.1.0/weights.pt
 ```
 
-`config.json` records the SHA-256 of `weights.pt`
-(`cf80622ab71826f772341626059933b40c3ee6dae7eb3c8c6803ec4e0750a320`), and the detector checks it
-on load.
+`config.json` records the SHA-256 of `weights.pt`, and the detector checks it on load. The
+release's files and their SHA-256:
+
+| File | SHA-256 |
+|---|---|
+| `weights.pt` | `cf80622ab71826f772341626059933b40c3ee6dae7eb3c8c6803ec4e0750a320` |
+| `NARW_Upcall_2000Hz_raven.zip` (the [Raven Intelligence](docs/raven.md) package) | `e8b23164cd3c6b293e92c0931233ccfbca3987bdc1a8f2300a76e3ae8f39df1b` |
 
 For development, `uv sync --all-extras` adds the test tools: `uv run pytest`,
 `uv run ruff check src tests`. To use the commands without cloning the repository:
@@ -146,6 +151,16 @@ the model on it.
   recording in Raven, then *File > Open Selection Table*. Each selection spans the call in time.
   The detector does not measure frequency, so every selection gets a fixed 50–250 Hz band. A
   `Confidence` column holds each detection's confidence.
+
+### In Raven Intelligence, without Python
+
+The detector also runs inside Cornell's Raven Intelligence. Download
+`NARW_Upcall_2000Hz_raven.zip` from the
+[release](https://github.com/deep-voice/narw-detector/releases/tag/v0.1.0) for 2 kHz recordings;
+`narw-raven` builds a package for other sample rates. Raven scores whole segments, so each row of
+its output is one minute, scored with the highest detection confidence in it. Set Raven's
+threshold to 0.5926. For call start and end times, use `narw-detect`.
+[docs/raven.md](docs/raven.md) covers installing, running and reading the output.
 
 ### The operating point
 

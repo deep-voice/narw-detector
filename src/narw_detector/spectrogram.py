@@ -32,7 +32,8 @@ class RenderSpec:
     @property
     def n_bins(self) -> int:
         """Frequency rows inside [f_min, f_max] (65 for the defaults)."""
-        return int(self.band().sum())
+        rows = self.band_rows()
+        return rows.stop - rows.start
 
     @property
     def n_slot(self) -> int:
@@ -49,23 +50,36 @@ class RenderSpec:
         assert n_samples % self.n_slot == 0, (n_samples, self.n_slot)
         return n_samples // self.n_slot * self.frames_per_slot
 
-    def band(self, device: torch.device | None = None) -> Tensor:
-        freqs = torch.arange(self.n_fft // 2 + 1, device=device) * (self.sample_rate / self.n_fft)
-        return (freqs >= self.f_min) & (freqs <= self.f_max)
+    def band_rows(self) -> slice:
+        """The STFT rows inside [f_min, f_max]. A slice, not a tensor mask, so that a traced model
+        holds no tensor tied to the device it was traced on."""
+        step = self.sample_rate / self.n_fft
+        rows = [k for k in range(self.n_fft // 2 + 1) if self.f_min <= k * step <= self.f_max]
+        return slice(rows[0], rows[-1] + 1)
 
     def to_dict(self) -> dict:
         return asdict(self)
 
 
+def hann_window_like(x: Tensor, n: int) -> Tensor:
+    """torch.hann_window(n, periodic=True), bit for bit, made from x so that it sits on x's device.
+    A traced model replays this on any device; device=x.device would stay fixed to the device it
+    was traced on."""
+    k = x.new_ones(n).cumsum(0) - 1
+    return 0.5 - 0.5 * torch.cos(k * (2 * math.pi / n))
+
+
 def stft_mag(x: Tensor, spec: RenderSpec) -> Tensor:
     """(B, N) float32 audio -> (B, F, T) magnitude, high frequency on row 0."""
     assert x.ndim == 2 and x.dtype == torch.float32, (x.shape, x.dtype)
-    win = torch.hann_window(spec.n_fft, periodic=True, device=x.device)
+    win = hann_window_like(x, spec.n_fft)
     frames = x.unfold(-1, spec.n_fft, spec.hop)
     frames = frames - frames.mean(-1, keepdim=True)
     scale = math.sqrt(1.0 / (spec.sample_rate * float((win ** 2).sum())))
     mag = torch.fft.rfft(frames * win, dim=-1).abs() * scale
-    return mag.transpose(1, 2)[:, spec.band(x.device)].flip(1)
+    # Contiguous, so the dB image's mean and std add up in row-major order: the released model's
+    # input, bit for bit.
+    return mag.transpose(1, 2)[:, spec.band_rows()].flip(1).contiguous()
 
 
 def slotted_mag(x: Tensor, spec: RenderSpec) -> Tensor:
