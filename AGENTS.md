@@ -9,7 +9,7 @@ you need to follow them. What the detector does and how to use it is in the [REA
 - `src/narw_detector/`, the package:
   - **Commands:** `detect.py` (`narw-detect`), `train.py` (`narw-train`), `threshold.py`
     (`narw-threshold`), `mining/cli.py` (`narw-mine`), `ravenmodel.py` (`narw-raven`, which
-    builds the Raven Intelligence package).
+    builds the Raven Intelligence packages).
   - **Inference:** `audio.py` reads any audio file and resamples it to 2 kHz. `spectrogram.py`
     makes the model's input. `model.py` is the network. `scan.py` scans a whole recording in
     60 s windows at a 30 s hop. `events.py` turns frame probabilities into call events.
@@ -21,7 +21,7 @@ you need to follow them. What the detector does and how to use it is in the [REA
   - **Mining:** `mining/` turns an LFDCS run into hard-negative and song-positive tiles.
 - `tests/`: one test file per area of the package.
 - `docs/training.md` (the training recipe), `docs/lfdcs.md` (LFDCS settings for `narw-mine`) and
-  `docs/raven.md` (the Raven Intelligence package).
+  `docs/raven.md` (the Raven Intelligence packages).
 - `notebooks/demo.ipynb`: runs the released model on a public NOAA recording.
 - The trained model is not in git. It is two assets of the GitHub Release `v0.1.0`: `weights.pt`
   (a PyTorch state_dict) and `config.json` (the architecture settings, the threshold τ with its

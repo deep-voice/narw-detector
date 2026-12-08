@@ -13,7 +13,7 @@ context is there to help it tell a lone upcall from a humpback song unit that re
 seconds.
 
 This repository holds the detector, the code to train it on your own annotated recordings, and
-a package for Raven Intelligence.
+packages for Raven Intelligence.
 The trained weights are on the [releases page](https://github.com/deep-voice/narw-detector/releases).
 
 The model was trained on recordings and annotations from the NOAA Northeast Fisheries Science
@@ -108,7 +108,8 @@ release's files and their SHA-256:
 | File | SHA-256 |
 |---|---|
 | `weights.pt` | `cf80622ab71826f772341626059933b40c3ee6dae7eb3c8c6803ec4e0750a320` |
-| `NARW_Upcall_2000Hz_raven.zip` (the [Raven Intelligence](docs/raven.md) package) | `e8b23164cd3c6b293e92c0931233ccfbca3987bdc1a8f2300a76e3ae8f39df1b` |
+| `NARW_Upcall_2000Hz_raven.zip` (a [Raven Intelligence](docs/raven.md) package, one score per minute) | `e8b23164cd3c6b293e92c0931233ccfbca3987bdc1a8f2300a76e3ae8f39df1b` |
+| `NARW_Upcall_Slots_2000Hz_raven.zip` (a [Raven Intelligence](docs/raven.md) package, one score per 10 s of each minute) | `8ca3eaf6080cb6988bd63380e59dec9e2a47e2c1815a0fe8a18ea936cf529afd` |
 
 For development, `uv sync --all-extras` adds the test tools: `uv run pytest`,
 `uv run ruff check src tests`. To use the commands without cloning the repository:
@@ -154,12 +155,17 @@ the model on it.
 
 ### In Raven Intelligence, without Python
 
-The detector also runs inside Cornell's Raven Intelligence. Download
-`NARW_Upcall_2000Hz_raven.zip` from the
-[release](https://github.com/deep-voice/narw-detector/releases/tag/v0.1.0) for 2 kHz recordings;
-`narw-raven` builds a package for other sample rates. Raven scores whole segments, so each row of
-its output is one minute, scored with the highest detection confidence in it. Set Raven's
-threshold to 0.5926. For call start and end times, use `narw-detect`.
+The detector also runs inside Cornell's Raven Intelligence. For 2 kHz recordings, download a
+package from the [release](https://github.com/deep-voice/narw-detector/releases/tag/v0.1.0);
+`narw-raven` builds packages for other sample rates. Raven scores whole segments, so each row of
+its output is one minute:
+
+- `NARW_Upcall_2000Hz_raven.zip`: one row per minute, scored with the highest detection
+  confidence in it.
+- `NARW_Upcall_Slots_2000Hz_raven.zip`: one row for each 10 s of the minute that holds a
+  detection, labelled with those 10 s (`upcall 20-30 s`, for example).
+
+Set Raven's threshold to 0.5926. For call start and end times, use `narw-detect`.
 [docs/raven.md](docs/raven.md) covers installing, running and reading the output.
 
 ### The operating point
