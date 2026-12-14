@@ -12,8 +12,9 @@ The detector is a sound event detection network. It reads 60 s of audio at a tim
 context is there to help it tell a lone upcall from a humpback song unit that repeats every few
 seconds.
 
-This repository holds the detector, the code to train it on your own annotated recordings, and
-packages for Raven Intelligence.
+This repository holds the detector, the code to train it on your own annotated recordings, a
+[web app](https://deep-voice.github.io/narw-detector/) that runs it in a browser, and packages for
+Raven Intelligence.
 The trained weights are on the [releases page](https://github.com/deep-voice/narw-detector/releases).
 
 The model was trained on recordings and annotations from the NOAA Northeast Fisheries Science
@@ -152,6 +153,13 @@ the model on it.
   recording in Raven, then *File > Open Selection Table*. Each selection spans the call in time.
   The detector does not measure frequency, so every selection gets a fixed 50–250 Hz band. A
   `Confidence` column holds each detection's confidence.
+
+### In your web browser, without installing anything
+
+The [web app](https://deep-voice.github.io/narw-detector/) runs the detector in the browser, on any
+operating system. Drop WAV recordings on the page, and it makes the same Raven Pro selection table
+as `narw-detect` for each one. The recordings are not uploaded: everything runs on your computer.
+See [docs/web.md](docs/web.md).
 
 ### In Raven Intelligence, without Python
 

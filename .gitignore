@@ -17,3 +17,5 @@ recordings/
 notebooks/demo_data/
 audio_2k/
 .DS_Store
+# the web app's model, made by narw-onnx (docs/web.md)
+web/model/

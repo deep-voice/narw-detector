@@ -9,7 +9,8 @@ you need to follow them. What the detector does and how to use it is in the [REA
 - `src/narw_detector/`, the package:
   - **Commands:** `detect.py` (`narw-detect`), `train.py` (`narw-train`), `threshold.py`
     (`narw-threshold`), `mining/cli.py` (`narw-mine`), `ravenmodel.py` (`narw-raven`, which
-    builds the Raven Intelligence packages).
+    builds the Raven Intelligence packages), `onnxmodel.py` (`narw-onnx`, which exports the model
+    for the web app).
   - **Inference:** `audio.py` reads any audio file and resamples it to 2 kHz. `spectrogram.py`
     makes the model's input. `model.py` is the network. `scan.py` scans a whole recording in
     60 s windows at a 30 s hop. `events.py` turns frame probabilities into call events.
@@ -20,9 +21,11 @@ you need to follow them. What the detector does and how to use it is in the [REA
     use.
   - **Mining:** `mining/` turns an LFDCS run into hard-negative and song-positive tiles.
 - `tests/`: one test file per area of the package.
-- `docs/training.md` (the training recipe), `docs/lfdcs.md` (LFDCS settings for `narw-mine`) and
-  `docs/raven.md` (the Raven Intelligence packages).
+- `docs/training.md` (the training recipe), `docs/lfdcs.md` (LFDCS settings for `narw-mine`),
+  `docs/raven.md` (the Raven Intelligence packages) and `docs/web.md` (the web app).
 - `notebooks/demo.ipynb`: runs the released model on a public NOAA recording.
+- `web/`: the web app, a static page that runs the ONNX model in the browser (`docs/web.md`).
+  `.github/workflows/pages.yml` publishes it to GitHub Pages.
 - The trained model is not in git. It is two assets of the GitHub Release `v0.1.0`: `weights.pt`
   (a PyTorch state_dict) and `config.json` (the architecture settings, the threshold τ with its
   source, and the SHA-256 of `weights.pt`). The README's Setup downloads them into `model/`.
@@ -77,6 +80,10 @@ you need to follow them. What the detector does and how to use it is in the [REA
   the released weights compute. Run `narw-detect` on the same recording before and after such a
   change, compare the detections, and report the result.
 - Do not edit a released `config.json`: its τ and checksum belong to the release.
+- `web/pipeline.js` repeats, in JavaScript, the reading and resampling in `audio.py`, the windows
+  in `scan.py`, the decoding in `events.py` and the table in `raven.py`. Change both together:
+  `tests/test_web.py` runs it in Node and compares it with the package. After a change to
+  `model.py` or `spectrogram.py`, export the model again with `narw-onnx`.
 
 ## Evaluation and claims
 

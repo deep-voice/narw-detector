@@ -1,0 +1,44 @@
+name: Web app
+# Publishes web/ to GitHub Pages, with the ONNX model from the release (docs/web.md).
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download the model from the release
+        run: >
+          gh release download v0.1.0 --dir web/model
+          --pattern narw_upcall.onnx --pattern narw_upcall.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Check the model against its checksum
+        run: |
+          python3 - <<'EOF'
+          import hashlib, json
+          config = json.load(open("web/model/narw_upcall.json"))
+          digest = hashlib.sha256(open("web/model/narw_upcall.onnx", "rb").read()).hexdigest()
+          assert digest == config["onnx_sha256"], (digest, config["onnx_sha256"])
+          EOF
+      - name: Leave the tests out of the site
+        run: rm -r web/tests
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v5
