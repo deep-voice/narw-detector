@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { fileWhen, goNextUnreviewed, setSpeed, step, togglePlay, toggleSolo } from "../actions";
+import { exportRaven, fileWhen, goNextUnreviewed, setSpeed, step, togglePlay, toggleSolo } from "../actions";
 import { fmtTime } from "../lib/geometry";
 import { setGain } from "../audio/player";
 import { boxesOf, setPlayback, stepRec, ui, useApp } from "../store";
@@ -89,6 +89,13 @@ export const TopBar = forwardRef<HTMLElement>(function TopBar(_, clock) {
       </div>
       <div className="right">
         {source && <Progress />}
+        {source && (
+          <button className="pill" onClick={() => void exportRaven()}
+            title="Download this recording's reviewed Raven table: the detections with your verdicts, labels and notes, and the calls you marked">
+            <svg viewBox="0 0 16 16" className="line" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" /></svg>
+            <span className="lbl2">Reviewed table</span>
+          </button>
+        )}
         {source && <button className="pill" onClick={() => ui({ palette: true })}><span className="lbl">Search actions</span> <kbd>⌘K</kbd></button>}
         {source && <button className="pill" aria-label="Keyboard shortcuts" onClick={() => ui({ help: true })}><kbd>?</kbd></button>}
       </div>

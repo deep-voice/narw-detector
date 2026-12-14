@@ -37,7 +37,7 @@ export function Landing({ dragging }: { dragging: boolean }) {
         <div className={`drop${dragging ? " on" : ""}`}>
           <Upcall />
           <b>Drop recordings or a folder here</b>
-          <span>WAV or FLAC, at any sample rate</span>
+          <span>WAV, FLAC or AIFF, at any sample rate</span>
           <div className="rowx">
             <button className="btn primary" onClick={() => pickFiles()}>Choose recordings</button>
             <button className="btn" onClick={() => pickFiles(true)}>Choose a folder</button>

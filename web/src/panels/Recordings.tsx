@@ -1,6 +1,7 @@
 // The recordings on the page: the detector's queue, what it found in each, and the tables.
 import { pickFiles } from "../actions";
 import { fmtTime } from "../lib/geometry";
+import { reviewedTables } from "../engine/api";
 import { download, downloadAll, remove, tableName, useRecs, type Rec } from "../engine/recordings";
 import { openRec, useApp } from "../store";
 
@@ -73,7 +74,7 @@ export function Recordings() {
       <ModelStatus />
       <div className="rlist">
         {recs.map((r) => <Row key={r.id} rec={r} open={r.id === openId} />)}
-        {skipped > 0 && <div className="note rskip">{skipped} other audio file{skipped === 1 ? "" : "s"} left out: only WAV and FLAC are read.</div>}
+        {skipped > 0 && <div className="note rskip">{skipped} other audio file{skipped === 1 ? "" : "s"} left out: only WAV, FLAC and AIFF are read.</div>}
         <div className="radd">
           <button className="btn" onClick={() => pickFiles()}>
             <svg viewBox="0 0 16 16" className="line"><path d="M8 3v10M3 8h10" /></svg>
@@ -83,7 +84,7 @@ export function Recordings() {
             <svg viewBox="0 0 16 16" className="line"><path d="M1.5 4.5v8h13v-6.5h-6l-1.5-1.5z" /></svg>
             Add a folder
           </button>
-          <span>or drop WAV or FLAC files anywhere on the page</span>
+          <span>or drop recordings anywhere on the page</span>
         </div>
       </div>
       <div className="rfoot">
@@ -91,12 +92,12 @@ export function Recordings() {
           <span><b className="num">{done.length}</b> of {recs.length} scanned</span>
           <span><b className="num">{calls}</b> call{calls === 1 ? "" : "s"}{tau !== undefined ? ` at ${tau.toFixed(2)}` : ""}</span>
         </div>
-        <button className="btn primary" disabled={!done.length} onClick={downloadAll}>
+        <button className="btn primary" disabled={!done.length} onClick={() => downloadAll(reviewedTables())}>
           Download all tables (.zip)
         </button>
         <div className="note">
           One Raven selection table per recording, as <code>narw-detect</code> writes them: the calls at the
-          model's operating point.
+          model's operating point. Recordings you reviewed also get a <code>.reviewed</code> table.
         </div>
       </div>
     </aside>

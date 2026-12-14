@@ -106,7 +106,9 @@ def engine(tmp_path_factory):
         "crops": [[19.6, 21.4, 50, 300, 160, 90, 0], [78, 82, 0, 1000, 120, 64, 1]],
         "waves": [[0, 80, 2000], [20, 20.4, 300], [3.3, 77.7, 811], [79.9, 80, 64]],
         "grows": [[20.5, 150], [60, 400]],
-        "measures": [[CALL_T0, CALL_T0 + CALL_S, 50, 300]],
+        # A tight box, and a loose one with noise frames on either side of the call.
+        "measures": [[CALL_T0, CALL_T0 + CALL_S, 50, 300],
+                     [CALL_T0 - 0.4, CALL_T0 + CALL_S + 0.4, 20, 450]],
         "halves": [0, -0.0, 1e-8, 6e-5, 3.0517578125e-05, -73.123, -96.46875, -96.53125,
                    -200, 65504, 1 / 3, -1e-3],
     }
@@ -184,12 +186,12 @@ def test_display_grow_boxes_the_call_and_not_the_noise(engine):
 
 def test_display_measure_reads_the_sweep(engine):
     _, _, got = engine
-    (m,) = got["measures"]
-    assert m["sweep_hz_s"] == pytest.approx((CALL_F1 - CALL_F0) / CALL_S, rel=0.1)
-    assert CALL_F0 < m["peak_hz"] < CALL_F1
-    assert m["snr_db"] > 20
-    t, f = np.array(m["contour"]).T
-    assert np.all(np.diff(f) > -5)                       # an upsweep, frame by frame
+    for m in got["measures"]:
+        assert m["sweep_hz_s"] == pytest.approx((CALL_F1 - CALL_F0) / CALL_S, rel=0.1)
+        assert CALL_F0 < m["peak_hz"] < CALL_F1
+        assert m["snr_db"] > 20
+        t, f = np.array(m["contour"]).T
+        assert np.all(np.diff(f) > -5)                   # an upsweep, frame by frame
 
 
 def test_display_float16_matches_numpy(engine):

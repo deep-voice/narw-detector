@@ -2,7 +2,8 @@
 // (runWindow), so this module runs the same in a browser worker and in Node (tests/test_web.py).
 //
 // Each part follows its Python counterpart in src/narw_detector/:
-//   openAudio (and flac.js)       audio.py read_2k: the first channel, as soundfile reads it
+//   openAudio (and flac.js)       audio.py read_2k: the first channel of a WAV, FLAC or AIFF
+//                                 file, as soundfile reads it
 //   Resampler                     audio.py resample: scipy.signal.resample_poly to 2 kHz
 //   windowStarts, scanRecording   scan.py: 60 s windows at a 30 s hop, the last one zero-padded
 //   windowEvents, merge           events.py: runs of frames above the floor, merged across windows
@@ -14,7 +15,7 @@ import { openFlac } from "./flac.js";
 
 const TARGET_RATE = 2000;
 
-// ---------------------------------------------------------------- WAV
+// ---------------------------------------------------------------- WAV and AIFF
 
 function fourcc(view, at) {
   return String.fromCharCode(view.getUint8(at), view.getUint8(at + 1), view.getUint8(at + 2),
@@ -25,12 +26,9 @@ async function bytesOf(blob, start, n) {
   return new DataView(await blob.slice(start, start + n).arrayBuffer());
 }
 
-/** The layout of a WAV file: {encoding, bits, channels, sampleRate, blockAlign, dataOffset, frames}. */
-export async function readWavHeader(blob) {
-  const head = await bytesOf(blob, 0, 12);
-  if (head.byteLength < 12 || fourcc(head, 0) !== "RIFF" || fourcc(head, 8) !== "WAVE") {
-    throw new Error("not a WAV or FLAC file");
-  }
+/** The layout of a WAV file: {encoding, bits, little, channels, sampleRate, blockAlign,
+ *  dataOffset, frames}. */
+async function readWavHeader(blob) {
   let at = 12;
   let fmt = null;
   while (at + 8 <= blob.size) {
@@ -55,29 +53,89 @@ function layout(fmt, dataOffset, dataBytes) {
   const sampleRate = fmt.getUint32(4, true);
   const blockAlign = fmt.getUint16(12, true);
   const bits = fmt.getUint16(14, true);
-  const encoding = format === 1 && [8, 16, 24, 32].includes(bits) ? "int"
+  // 8-bit WAV samples are unsigned; wider ones are signed.
+  const encoding = format === 1 && bits === 8 ? "uint"
+    : format === 1 && [16, 24, 32].includes(bits) ? "int"
     : format === 3 && [32, 64].includes(bits) ? "float" : null;
   if (!encoding) throw new Error(`unsupported WAV encoding (format ${format}, ${bits}-bit)`);
   if (sampleRate % 1 || sampleRate < 1) throw new Error(`bad sample rate ${sampleRate}`);
-  return { encoding, bits, channels, sampleRate, blockAlign, dataOffset,
+  return { encoding, bits, little: true, channels, sampleRate, blockAlign, dataOffset,
            frames: Math.floor(dataBytes / blockAlign) };
+}
+
+/** An IEEE 754 80-bit extended float (AIFF's sample rate), big-endian. */
+function extended(view, at) {
+  const top = view.getUint16(at, false);
+  const mantissa = view.getUint32(at + 2, false) * 2 ** 32 + view.getUint32(at + 6, false);
+  return (top & 0x8000 ? -1 : 1) * mantissa * 2 ** ((top & 0x7fff) - 16383 - 63);
+}
+
+/** AIFF-C compression types that hold plain samples: big-endian integers, little-endian
+ *  integers, big-endian floats. */
+const AIFC = { NONE: "int", twos: "int", sowt: "int", fl32: "float", FL32: "float", fl64: "float",
+               FL64: "float" };
+
+/** The layout of an AIFF or AIFF-C file, as readWavHeader gives a WAV file's. */
+async function readAiffHeader(blob) {
+  const aifc = fourcc(await bytesOf(blob, 8, 4), 0) === "AIFC";
+  let at = 12;
+  let comm = null;
+  while (at + 8 <= blob.size) {
+    const chunk = await bytesOf(blob, at, 8);
+    const id = fourcc(chunk, 0);
+    const size = chunk.getUint32(4, false);
+    if (id === "COMM") comm = await bytesOf(blob, at + 8, size);
+    if (id === "SSND") {
+      if (!comm) throw new Error("the AIFF file has no COMM chunk before its sound data");
+      const offset = (await bytesOf(blob, at + 8, 4)).getUint32(0, false);
+      const dataOffset = at + 16 + offset;
+      // As for WAV: a recording cut off while it was written can claim more than the file holds.
+      const bytes = Math.min(size - 8 - offset, blob.size - dataOffset);
+      return aiffLayout(comm, aifc, dataOffset, bytes);
+    }
+    at += 8 + size + (size % 2);
+  }
+  throw new Error("the AIFF file has no sound data chunk");
+}
+
+function aiffLayout(comm, aifc, dataOffset, dataBytes) {
+  const channels = comm.getUint16(0, false);
+  const declared = comm.getUint32(2, false);
+  // Samples narrower than a whole number of bytes are stored left-justified in the next size up.
+  const bits = Math.ceil(comm.getUint16(6, false) / 8) * 8;
+  const sampleRate = extended(comm, 8);
+  const compression = aifc ? fourcc(comm, 18) : "NONE";
+  const encoding = AIFC[compression];
+  if (!encoding || !(encoding === "int" ? [8, 16, 24, 32] : [32, 64]).includes(bits)) {
+    throw new Error(`unsupported AIFF encoding (${compression}, ${bits}-bit)`);
+  }
+  if (sampleRate % 1 || sampleRate < 1) throw new Error(`bad sample rate ${sampleRate}`);
+  const blockAlign = channels * bits / 8;
+  return { encoding, bits, little: compression === "sowt", channels, sampleRate, blockAlign,
+           dataOffset, frames: Math.min(declared, Math.floor(dataBytes / blockAlign)) };
 }
 
 /** (DataView, frame index) -> the first channel's sample as a float32 value, scaled as
  *  soundfile's float32 read scales it (libsndfile's normalisation). */
-function channelReader({ encoding, bits, blockAlign }) {
+function channelReader({ encoding, bits, little, blockAlign }) {
   if (encoding === "float") {
-    return bits === 32 ? (v, i) => v.getFloat32(i * blockAlign, true)
-      : (v, i) => Math.fround(v.getFloat64(i * blockAlign, true));
+    return bits === 32 ? (v, i) => v.getFloat32(i * blockAlign, little)
+      : (v, i) => Math.fround(v.getFloat64(i * blockAlign, little));
   }
+  if (encoding === "uint") return (v, i) => (v.getUint8(i * blockAlign) - 128) / 128;
   switch (bits) {
-    case 8: return (v, i) => (v.getUint8(i * blockAlign) - 128) / 128;
-    case 16: return (v, i) => v.getInt16(i * blockAlign, true) / 32768;
-    case 24: return (v, i) => {
-      const p = i * blockAlign;
-      return (v.getUint8(p) | (v.getUint8(p + 1) << 8) | (v.getInt8(p + 2) << 16)) / 8388608;
-    };
-    default: return (v, i) => Math.fround(v.getInt32(i * blockAlign, true)) / 2147483648;
+    case 8: return (v, i) => v.getInt8(i * blockAlign) / 128;
+    case 16: return (v, i) => v.getInt16(i * blockAlign, little) / 32768;
+    case 24: return little
+      ? (v, i) => {
+        const p = i * blockAlign;
+        return (v.getUint8(p) | (v.getUint8(p + 1) << 8) | (v.getInt8(p + 2) << 16)) / 8388608;
+      }
+      : (v, i) => {
+        const p = i * blockAlign;
+        return ((v.getInt8(p) << 16) | (v.getUint8(p + 1) << 8) | v.getUint8(p + 2)) / 8388608;
+      };
+    default: return (v, i) => Math.fround(v.getInt32(i * blockAlign, little)) / 2147483648;
   }
 }
 
@@ -91,12 +149,17 @@ async function readFrames(blob, header, read, lo, hi) {
   return out;
 }
 
-/** A WAV or FLAC file's reader: {sampleRate, frames, read(lo, hi)}, where read resolves to the
- *  first channel's frames [lo, hi) as float32 values in a Float64Array. */
+/** A WAV, FLAC or AIFF file's reader: {sampleRate, frames, read(lo, hi)}, where read resolves to
+ *  the first channel's frames [lo, hi) as float32 values in a Float64Array. */
 export async function openAudio(blob) {
-  const magic = await bytesOf(blob, 0, 4);
-  if (magic.byteLength === 4 && fourcc(magic, 0) === "fLaC") return openFlac(blob);
-  const header = await readWavHeader(blob);
+  const head = await bytesOf(blob, 0, 12);
+  const magic = head.byteLength === 12 ? fourcc(head, 0) + fourcc(head, 8) : "";
+  if (magic.startsWith("fLaC")) return openFlac(blob);
+  const wav = magic === "RIFFWAVE";
+  if (!wav && magic !== "FORMAIFF" && magic !== "FORMAIFC") {
+    throw new Error("not a WAV, FLAC or AIFF file");
+  }
+  const header = wav ? await readWavHeader(blob) : await readAiffHeader(blob);
   const read = channelReader(header);
   return { sampleRate: header.sampleRate, frames: header.frames,
            read: (lo, hi) => readFrames(blob, header, read, lo, hi) };
@@ -256,7 +319,8 @@ export function merge(events) {
  *  runWindow(Float32Array of one window) resolves to its frame probabilities, and is called on
  *  the windows in order; onOpen(samples at 2 kHz) is called once the file is open, and
  *  onProgress(windows done, windows in all) after each window. */
-export async function scanRecording(blob, cfg, runWindow, onProgress = () => {}, onOpen = () => {}) {
+export async function scanRecording(blob, cfg, runWindow, onProgress = () => {},
+                                    onOpen = () => {}) {
   const hop = Math.round(cfg.hop_s * cfg.sample_rate);
   if (Math.round(cfg.window_s * cfg.sample_rate) !== 2 * hop) {
     throw new Error("the scan assumes a window of two hops");

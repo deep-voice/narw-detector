@@ -13,7 +13,8 @@ const MIN_PEAK_DB = 12; // a click on less than this over the floor is a click o
 const GROW_DB = 9;
 const GROW_FRACTION = 0.42; // region threshold = floor + max(9 dB, 42% of the peak height)
 const MIN_CELLS = 8;
-const CONTOUR_DB = 8; // a frame joins the contour when its peak is this far over the floor
+const CONTOUR_DB = 8; // a frame joins the contour when its peak is this far over the floor,
+const CONTOUR_SPAN_DB = 20; // and no further than this under the box's loudest frame
 
 export interface BoxGeom {
   t0: number;
@@ -177,7 +178,10 @@ export function measure(x: Float32Array, sr: number, stft: Stft, binMedian: numb
     peaks.push(at(r, c));
   }
   const best = peaks.indexOf(Math.max(...peaks));
-  const keep = peaks.map((v) => v > floor + CONTOUR_DB);
+  // The loudest noise bin of a frame is often 8 dB over the floor; the second gate keeps those
+  // frames out of a loud call's contour.
+  const gate = Math.max(floor + CONTOUR_DB, peaks[best] - CONTOUR_SPAN_DB);
+  const keep = peaks.map((v) => v > gate);
   const kt = times.filter((_, i) => keep[i]);
   const kf = freqs.filter((_, i) => keep[i]);
   return {
@@ -189,16 +193,15 @@ export function measure(x: Float32Array, sr: number, stft: Stft, binMedian: numb
   };
 }
 
-/** Least-squares Hz per second; null when fewer than two frames carry the contour. */
+/** Hz per second, the Theil-Sen way: the median of the slopes between every two frames of the
+ *  contour, so a few stray frames at the box's edges cannot tilt it. Null when fewer than two
+ *  frames carry the contour. */
 function slope(t: number[], f: number[]) {
   if (t.length < 2) return null;
-  const mt = t.reduce((a, b) => a + b, 0) / t.length;
-  const mf = f.reduce((a, b) => a + b, 0) / f.length;
-  let num = 0;
-  let den = 0;
-  for (let i = 0; i < t.length; i++) {
-    num += (t[i] - mt) * (f[i] - mf);
-    den += (t[i] - mt) ** 2;
-  }
-  return num / den;
+  const slopes = new Float64Array((t.length * (t.length - 1)) / 2);
+  let k = 0;
+  for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) slopes[k++] = (f[j] - f[i]) / (t[j] - t[i]);
+  slopes.sort();
+  const m = slopes.length >> 1;
+  return slopes.length % 2 ? slopes[m] : (slopes[m - 1] + slopes[m]) / 2;
 }

@@ -176,6 +176,22 @@ function reviewTable(rec: Rec) {
   return { text: [head.join("\t"), ...lines].join("\n") + "\n", rows: rows.length };
 }
 
+/** "a.wav" -> "a.reviewed.selections.txt". */
+const reviewedName = (path: string) => tableName(path).replace(/\.selections\.txt$/, ".reviewed.selections.txt");
+
+/** The review tables of the scanned recordings that have a review (a verdict, an edit or a mark),
+ *  by recording id. */
+export function reviewedTables() {
+  const out = new Map<string, string>();
+  for (const rec of useRecs.getState().recs) {
+    const ann = annotationsOf(rec);
+    if (rec.state === "done" && (ann.marks.length || Object.keys(ann.reviews).length)) {
+      out.set(rec.id, reviewTable(rec).text);
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- the API
 
 export const api = {
@@ -231,7 +247,7 @@ export const api = {
   exportRaven: async (sid: string) => {
     const rec = recOf(sid);
     const { text, rows } = reviewTable(rec);
-    const name = tableName(rec.path).replace(/\.selections\.txt$/, ".reviewed.selections.txt");
+    const name = reviewedName(rec.path);
     download(name.split("/").pop()!, new Blob([text], { type: "text/plain" }));
     return { path: name, rows };
   },

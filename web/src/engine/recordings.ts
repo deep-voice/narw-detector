@@ -37,7 +37,7 @@ interface RecsState {
   model: "loading" | "ready" | "failed";
   modelError: string;
   config: Config | null;
-  /** Audio files that are not WAV or FLAC, left out. */
+  /** Audio files that are not WAV, FLAC or AIFF, left out. */
   skipped: number;
 }
 
@@ -47,8 +47,8 @@ export const useRecs = create<RecsState>(() => ({
 export const recs = useRecs.getState;
 const set = useRecs.setState;
 
-export const RECORDING = /\.(wave?|flac)$/i;
-const OTHER_AUDIO = /\.(aiff?|mp3|ogg|m4a|sud)$/i;
+export const RECORDING = /\.(wave?|flac|aiff?|aifc)$/i;
+const OTHER_AUDIO = /\.(mp3|ogg|m4a|sud|x3)$/i;
 
 export const recById = (id: string) => recs().recs.find((r) => r.id === id);
 /** The browser's key for a file's saved review: the same file dropped again finds it. */
@@ -99,7 +99,12 @@ worker.onmessage = ({ data }) => {
 
 let counter = 0;
 
-/** Adds recordings (WAV or FLAC) to the queue; other audio files are counted as skipped. */
+// Closing or reloading the page loses the scans and their tables (reviews are kept): ask first.
+addEventListener("beforeunload", (e) => {
+  if (recs().recs.some((r) => r.state !== "failed")) e.preventDefault();
+});
+
+/** Adds recordings (WAV, FLAC or AIFF) to the queue; other audio files are counted as skipped. */
 export function addFiles(entries: { file: File; path: string }[]) {
   const fresh: Rec[] = entries
     .filter((e) => RECORDING.test(e.file.name))
@@ -129,15 +134,18 @@ export function download(name: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 
-/** Every finished recording's table in one ZIP file, in the folders of the recordings. */
-export function downloadAll() {
+/** Every finished recording's table in one ZIP file, in the folders of the recordings, with the
+ *  reviewed table (by recording id) beside it where there is one. */
+export function downloadAll(reviewed: Map<string, string>) {
   const seen = new Map<string, number>();
-  const files = recs().recs.filter((r) => r.state === "done").map((r) => {
+  const files = recs().recs.filter((r) => r.state === "done").flatMap((r) => {
     let name = tableName(r.path);
     const n = (seen.get(name) ?? 0) + 1;
     seen.set(name, n);
     if (n > 1) name = name.replace(/\.selections\.txt$/, ` (${n}).selections.txt`);
-    return { name, text: r.table! };
+    const review = reviewed.get(r.id);
+    return [{ name, text: r.table! },
+            ...(review ? [{ name: name.replace(/\.selections\.txt$/, ".reviewed.selections.txt"), text: review }] : [])];
   });
   download("narw_upcall_tables.zip", zipBlob(files));
 }

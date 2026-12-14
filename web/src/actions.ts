@@ -68,7 +68,7 @@ export function setBand(f0: number, f1: number) {
 
 /** Adds the recordings in the files or folder the user picks; opens the first if none is open. */
 export function pickFiles(folder = false) {
-  const input = Object.assign(document.createElement("input"), { type: "file", multiple: true, accept: ".wav,.wave,.flac" });
+  const input = Object.assign(document.createElement("input"), { type: "file", multiple: true, accept: ".wav,.wave,.flac,.aif,.aiff,.aifc" });
   input.webkitdirectory = folder;
   input.onchange = () => addRecordings(filesOfInput(input));
   input.click();
@@ -76,7 +76,7 @@ export function pickFiles(folder = false) {
 
 export function addRecordings(entries: { file: File; path: string }[]) {
   const fresh = addFiles(entries);
-  if (!fresh.length) return toast("No WAV or FLAC recordings there");
+  if (!fresh.length) return toast("No WAV, FLAC or AIFF recordings there");
   if (!app().source && !app().busy) void openRec(fresh[0].id);
 }
 

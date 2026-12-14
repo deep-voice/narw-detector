@@ -1,9 +1,9 @@
 """The web app's pipeline (web/src/engine/pipeline.js), run in Node, against the package's own.
 
-Each WAV or FLAC file is read, resampled to 2 kHz, scanned, decoded and written as a selection
-table by both. The network is replaced on both sides by the same stand-in (see web/tests/
-check_pipeline.mjs), so everything but the model is compared; tests/test_onnxmodel.py covers the
-model."""
+Each WAV, FLAC or AIFF file is read, resampled to 2 kHz, scanned, decoded and written as a
+selection table by both. The network is replaced on both sides by the same stand-in (see
+web/tests/check_pipeline.mjs), so everything but the model is compared; tests/test_onnxmodel.py
+covers the model."""
 import json
 import shutil
 import subprocess
@@ -58,13 +58,15 @@ def python_table(path: Path, out: Path) -> str:
     ("rec.flac", 64_000, "PCM_16", 1, 61, [20.0]),
     ("rec.flac", 2000, "PCM_24", 2, 150, [29.5, 90.2]),
     ("rec.flac", 22_050, "PCM_S8", 1, 61, [30.0]),
+    ("rec.aif", 2000, "PCM_16", 1, 150, [29.5, 59.7, 90.2, 140.0]),
+    ("rec.aiff", 48_000, "PCM_24", 2, 70, [10.0, 62.0]),
 ])
 def test_web_pipeline_matches_the_package(tmp_path, name, sr, subtype, channels, seconds, calls):
     x = recording(seconds, calls, sr=sr)
     if channels == 2:
         x = np.stack([x, recording(seconds, [], sr=sr, seed=1)], 1)
     wav = tmp_path / name
-    sf.write(str(wav), x, sr, subtype=subtype)
+    sf.write(str(wav), x, sr, subtype=subtype, format="AIFF" if ".aif" in name else None)
     config = tmp_path / "narw_upcall.json"
     config.write_text(json.dumps(runtime_config(RenderSpec(), TAU, N_OUT)))
     r = subprocess.run([NODE, str(CHECK), str(config), str(wav), str(tmp_path / "js")],
@@ -104,6 +106,25 @@ def test_web_flac_decoder_matches_soundfile(tmp_path, subtype, level):
     for name, audio in [("mono.flac", x[:, 0]), ("stereo.flac", x)]:
         path = tmp_path / name
         sf.write(str(path), audio, 8000, subtype=subtype, compression_level=level)
+        r = subprocess.run([NODE, str(DECODE), str(path), str(tmp_path / "js.f32")],
+                           capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        js = np.fromfile(tmp_path / "js.f32", dtype="<f4")
+        want, _ = sf.read(str(path), dtype="float32", always_2d=True)
+        np.testing.assert_array_equal(js, want[:, 0])
+
+
+@pytest.mark.parametrize(("subtype", "endian"), [
+    ("PCM_S8", "FILE"), ("PCM_16", "FILE"), ("PCM_16", "LITTLE"), ("PCM_24", "FILE"),
+    ("PCM_32", "FILE"), ("FLOAT", "FILE"), ("DOUBLE", "FILE"),
+])
+def test_web_aiff_reader_matches_soundfile(tmp_path, subtype, endian):
+    """pipeline.js's AIFF reader against libsndfile, sample for sample, mono and stereo. FLOAT
+    and DOUBLE make AIFF-C files (fl32, fl64), little-endian 16-bit an AIFF-C "sowt" one."""
+    x = flac_test_signal(8000)
+    for name, audio in [("mono.aif", x[:, 0]), ("stereo.aiff", x)]:
+        path = tmp_path / name
+        sf.write(str(path), audio, 8000, subtype=subtype, endian=endian, format="AIFF")
         r = subprocess.run([NODE, str(DECODE), str(path), str(tmp_path / "js.f32")],
                            capture_output=True, text=True)
         assert r.returncode == 0, r.stderr

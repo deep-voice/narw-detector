@@ -55,6 +55,7 @@ input[type="range"] { width: 100%; accent-color: var(--amber); margin: 0; }
 .prog svg { width: 20px; height: 20px; transform: rotate(-90deg); }
 .pill { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; color: var(--muted); background: var(--ink-2); white-space: nowrap; }
 .pill:hover { border-color: var(--line-2); color: var(--fg); }
+.pill svg.line { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 .work { display: grid; grid-template-columns: 264px minmax(0, 1fr) 300px; min-height: 0; position: relative; }
 .stage { display: flex; flex-direction: column; gap: 5px; padding: 10px; min-width: 0; min-height: 0; }
@@ -190,12 +191,17 @@ input[type="range"] { width: 100%; accent-color: var(--amber); margin: 0; }
 .keys { padding: 16px 18px; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-items: center; }
 .keys h2 { grid-column: 1 / -1; margin: 0 0 4px; font: 600 17px var(--font-display); }
 .keys span { color: var(--muted); }
+.sheet:has(.howto) { max-height: 90vh; overflow: auto; }
+.howto { padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }
+.howto h2 { margin: 0 0 8px; font: 600 17px var(--font-display); }
+.howto ol { margin: 0; padding-left: 18px; }
+.sheet .howto li { display: list-item; padding: 3px 0; border-radius: 0; cursor: default; color: var(--muted); line-height: 1.55; }
 .toast { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 12px); background: var(--fg); color: var(--ink-0); font-weight: 500; border-radius: 99px; padding: 6px 14px; opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; z-index: 30; max-width: 80vw; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 @media (max-width: 1500px) { .crumb .num { display: none; } .pill .lbl { display: none; } }
 @media (max-width: 1250px) { .brand span { display: none; } .work { grid-template-columns: 230px minmax(0, 1fr) 280px; } }
-@media (max-width: 1150px) { .prog span { display: none; } .top .gain { display: none; } }
+@media (max-width: 1150px) { .prog span { display: none; } .top .gain { display: none; } .pill .lbl2 { display: none; } }
 @media (max-width: 1000px) { .work { grid-template-columns: 190px minmax(0, 1fr) 240px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 

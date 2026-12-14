@@ -12,16 +12,18 @@ jsDelivr CDN.
 
 ## Use
 
-1. Drop WAV or FLAC recordings, or a folder of them, on the page, or click *Choose recordings*
-   or *Choose a folder*. Any sample rate works, and only the first channel is read. For AIFF or
-   other formats, convert the files to WAV, or use [`narw-detect`](../README.md#detect-upcalls).
-   FLAC can be up to 24-bit.
+1. Drop WAV, FLAC or AIFF recordings, or a folder of them, on the page, or click *Choose
+   recordings* or *Choose a folder*. Any sample rate works, and only the first channel is read.
+   FLAC can be up to 24-bit. For other formats or encodings (MP3, or μ-law WAV, for example),
+   convert the files to WAV, or use [`narw-detect`](../README.md#detect-upcalls).
 2. The recordings are listed on the left and processed one at a time. Each one shows its
    progress, then its number of upcalls and a download button for its table. A file that cannot
    be read is marked, and the others go on. So is a FLAC file that was cut off (for example, a
    download that did not finish): the app says how much of it there is.
 3. *Download all tables (.zip)* gives every table in one ZIP file, in the same folders as the
-   recordings.
+   recordings, with a reviewed table beside each recording you reviewed (see below).
+4. The list and its tables last as long as the page. The browser asks before you close or reload
+   it: download the tables first.
 
 To see the upcalls, open a recording in Raven Pro, then *File > Open Selection Table* and choose
 its `<recording>.selections.txt`. Each selection spans one call in time, with a fixed 50–250 Hz
@@ -31,7 +33,9 @@ The model reads 2 kHz audio, so a recording at another rate is resampled first, 
 time too. The model runs in the browser tab on several processor cores: on an Apple M3 Pro, in
 Chromium, ONNX Runtime chose 4 threads, which made the model 2.5 times faster than on one, and a
 20-minute 2 kHz WAV took 1.9 s and 30 minutes of a 64 kHz NOAA FLAC recording 6.7 s. A browser
-that does not allow a service worker (a private window, for example) runs it on one thread.
+that does not allow a service worker (a private window, for example) runs it on one thread. Long
+recordings work: a 4-hour 64 kHz FLAC recording showed in the viewer after about 35 s, while the
+detector scanned it, and a 24-hour 2 kHz WAV was scanned and shown too.
 
 ## Review the detections
 
@@ -49,9 +53,12 @@ the line under it, and the strip at the bottom has a picture of each detection.
   raises the pitch: an upcall at 100–200 Hz is hard to hear at its own pitch.
 - The *Models* tab has a threshold slider. It only changes which detections are shown: below the
   model's operating point (0.5926) it shows weaker events too, down to 0.4.
-- *Download reviewed table* (*Models* tab) gives a Raven selection table of the detections above
-  the threshold, every detection you accepted or rejected, and your marks, with `Score`,
-  `Status` (`accepted`, `rejected` or `unreviewed`), `Source` and `Notes` columns.
+- *Reviewed table* (top right) downloads a Raven selection table,
+  `<recording>.reviewed.selections.txt`, of the detections above the threshold, every detection
+  you accepted or rejected, and your marks, with `Score`, `Status` (`accepted`, `rejected` or
+  `unreviewed`), `Source` and `Notes` columns. Its `Tags` column holds each one's label.
+- The *Call* tab measures the selected box: its peak frequency, its sweep (the median slope of
+  its frequency contour, in Hz/s) and how far its peak is above the noise.
 - `?` lists every key, and `⌘K` (`Ctrl+K`) searches every action.
 
 Your review is kept in this browser (its local storage), under the file's name, size and date:
@@ -65,11 +72,12 @@ They change only the picture: the detector always reads its own spectrogram.
 
 The web app runs `narw-detect`'s steps: the same resampling to 2 kHz (scipy's `resample_poly`),
 60 s windows at a 30 s hop, event decoding, merging, threshold (0.5926) and table format.
-`tests/test_web.py` checks this: on WAV and FLAC files of nine encodings and sample rates, with
-a stand-in for the network, the app's 2 kHz signal is within 1e-7 of the package's, and its
-tables are identical. FLAC is decoded by the app's own decoder (`web/src/engine/flac.js`); its
-samples are identical to libFLAC's (through soundfile) on test files of each kind of FLAC frame,
-and on the first 30 minutes of a NOAA recording.
+`tests/test_web.py` checks this: on WAV, FLAC and AIFF files of eleven encodings and sample
+rates, with a stand-in for the network, the app's 2 kHz signal is within 1e-7 of the package's,
+and its tables are identical. FLAC is decoded by the app's own decoder (`web/src/engine/flac.js`);
+its samples are identical to libFLAC's (through soundfile) on test files of each kind of FLAC
+frame, and on the first 30 minutes of a NOAA recording. The AIFF reader's samples are identical
+to libsndfile's on AIFF and AIFF-C files of seven encodings.
 
 The network runs as an ONNX model (`narw-onnx`). Run by ONNX Runtime in Python, its frame
 probabilities are within 1e-5 of PyTorch's on the demo recording. In the browser, ONNX Runtime's
@@ -113,8 +121,8 @@ A [React](https://react.dev/) app in TypeScript, built by Vite. The parts:
 
 - `web/src/engine/`: the work, in two Web Workers, off the page's main thread.
   - `detector.worker.js`: loads the model and scans one recording at a time.
-  - `pipeline.js`: reading WAV files, resampling, the scan, decoding and the table. Each part
-    follows its Python counterpart in `src/narw_detector/`: change them together.
+  - `pipeline.js`: reading WAV and AIFF files, resampling, the scan, decoding and the table.
+    Each part follows its Python counterpart in `src/narw_detector/`: change them together.
   - `flac.js`: FLAC decoding, frame by frame (RFC 9639). A browser's own decoder reads a whole
     file into memory at once, and Chromium's refuses sample rates below 3 kHz.
   - `display.worker.ts`, `dsp.ts` and `tools.ts`: the viewer's engine. It holds the recording
