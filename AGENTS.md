@@ -82,8 +82,10 @@ you need to follow them. What the detector does and how to use it is in the [REA
 - Do not edit a released `config.json`: its τ and checksum belong to the release.
 - `web/pipeline.js` repeats, in JavaScript, the reading and resampling in `audio.py`, the windows
   in `scan.py`, the decoding in `events.py` and the table in `raven.py`. Change both together:
-  `tests/test_web.py` runs it in Node and compares it with the package. After a change to
-  `model.py` or `spectrogram.py`, export the model again with `narw-onnx`.
+  `tests/test_web.py` runs it in Node and compares it with the package. `web/flac.js` decodes
+  FLAC, where Python has libFLAC (through soundfile); the same test compares them sample for
+  sample. After a change to `model.py` or `spectrogram.py`, export the model again with
+  `narw-onnx`.
 
 ## Evaluation and claims
 

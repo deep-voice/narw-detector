@@ -2,13 +2,15 @@
 // (runWindow), so this module runs the same in a browser worker and in Node (tests/test_web.py).
 //
 // Each part follows its Python counterpart in src/narw_detector/:
-//   readWavHeader, channelReader  audio.py read_2k: the first channel, as soundfile reads it
+//   openAudio (and flac.js)       audio.py read_2k: the first channel, as soundfile reads it
 //   Resampler                     audio.py resample: scipy.signal.resample_poly to 2 kHz
 //   windowStarts, scanRecording   scan.py: 60 s windows at a 30 s hop, the last one zero-padded
 //   windowEvents, merge           events.py: runs of frames above the floor, merged across windows
 //   selectionTable                raven.py write_selection_table, character for character
 //
 // A recording is read in 30 s blocks of 2 kHz output, so memory stays small however long it is.
+
+import { openFlac } from "./flac.js";
 
 const TARGET_RATE = 2000;
 
@@ -27,7 +29,7 @@ async function bytesOf(blob, start, n) {
 export async function readWavHeader(blob) {
   const head = await bytesOf(blob, 0, 12);
   if (head.byteLength < 12 || fourcc(head, 0) !== "RIFF" || fourcc(head, 8) !== "WAVE") {
-    throw new Error("not a WAV file");
+    throw new Error("not a WAV or FLAC file");
   }
   let at = 12;
   let fmt = null;
@@ -87,6 +89,17 @@ async function readFrames(blob, header, read, lo, hi) {
                              (hi - lo) * header.blockAlign);
   for (let i = 0; i < out.length; i++) out[i] = read(view, i);
   return out;
+}
+
+/** A WAV or FLAC file's reader: {sampleRate, frames, read(lo, hi)}, where read resolves to the
+ *  first channel's frames [lo, hi) as float32 values in a Float64Array. */
+export async function openAudio(blob) {
+  const magic = await bytesOf(blob, 0, 4);
+  if (magic.byteLength === 4 && fourcc(magic, 0) === "fLaC") return openFlac(blob);
+  const header = await readWavHeader(blob);
+  const read = channelReader(header);
+  return { sampleRate: header.sampleRate, frames: header.frames,
+           read: (lo, hi) => readFrames(blob, header, read, lo, hi) };
 }
 
 // ---------------------------------------------------------------- resampling
@@ -166,21 +179,19 @@ export class Resampler {
   }
 }
 
-/** A recording at 2 kHz, read in blocks of `size` samples; past its end the blocks are zeros. */
+/** A recording at 2 kHz, read in blocks of `size` samples, in order; past its end the blocks
+ *  are zeros. */
 export class Source2k {
   static async open(blob, blockSize) {
-    const header = await readWavHeader(blob);
-    return new Source2k(blob, header, blockSize);
+    return new Source2k(await openAudio(blob), blockSize);
   }
 
-  constructor(blob, header, blockSize) {
-    this.blob = blob;
-    this.header = header;
+  constructor(audio, blockSize) {
+    this.audio = audio;
     this.size = blockSize;
-    this.read = channelReader(header);
-    this.resampler = header.sampleRate === TARGET_RATE ? null
-      : new Resampler(header.frames, header.sampleRate);
-    this.length = this.resampler ? this.resampler.nOut : header.frames;
+    this.resampler = audio.sampleRate === TARGET_RATE ? null
+      : new Resampler(audio.frames, audio.sampleRate);
+    this.length = this.resampler ? this.resampler.nOut : audio.frames;
   }
 
   async block(b) {
@@ -189,11 +200,11 @@ export class Source2k {
     const j1 = Math.min(j0 + this.size, this.length);
     if (j1 <= j0) return out;
     if (!this.resampler) {
-      out.set(await readFrames(this.blob, this.header, this.read, j0, j1));
+      out.set(await this.audio.read(j0, j1));
       return out;
     }
     const [lo, hi] = this.resampler.inputSpan(j0, j1);
-    const x = await readFrames(this.blob, this.header, this.read, lo, hi);
+    const x = await this.audio.read(lo, hi);
     out.set(this.resampler.run(x, lo, j0, j1));
     return out;
   }
@@ -263,7 +274,7 @@ export async function scanRecording(blob, cfg, runWindow, onProgress = () => {})
     prev = next;
     onProgress(w + 1, starts.length);
   }
-  return { events: merge(events), sampleRate: source.header.sampleRate, samples2k: source.length };
+  return { events: merge(events), sampleRate: source.audio.sampleRate, samples2k: source.length };
 }
 
 /** scan.detections: the merged events whose confidence reaches tau. */

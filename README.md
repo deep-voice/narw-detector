@@ -157,7 +157,7 @@ the model on it.
 ### In your web browser, without installing anything
 
 The [web app](https://deep-voice.github.io/narw-detector/) runs the detector in the browser, on any
-operating system. Drop WAV recordings on the page, and it makes the same Raven Pro selection table
+operating system. Drop WAV or FLAC recordings on the page, and it makes the same Raven Pro selection table
 as `narw-detect` for each one. The recordings are not uploaded: everything runs on your computer.
 See [docs/web.md](docs/web.md).
 

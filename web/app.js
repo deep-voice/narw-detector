@@ -3,7 +3,8 @@
 import { zipBlob } from "./zip.js";
 
 const $ = (id) => document.getElementById(id);
-const OTHER_AUDIO = /\.(flac|aiff?|mp3|ogg|m4a|sud)$/i;
+const RECORDING = /\.(wave?|flac)$/i;
+const OTHER_AUDIO = /\.(aiff?|mp3|ogg|m4a|sud)$/i;
 
 const worker = new Worker("worker.js", { type: "module" });
 const rows = [];
@@ -27,13 +28,13 @@ function addRow(file, path) {
 }
 
 function addFiles(entries) {
-  const wavs = entries.filter((e) => /\.wave?$/i.test(e.file.name));
+  const recordings = entries.filter((e) => RECORDING.test(e.file.name));
   const other = entries.filter((e) => OTHER_AUDIO.test(e.file.name)).length;
-  for (const { file, path } of wavs) addRow(file, path);
+  for (const { file, path } of recordings) addRow(file, path);
   const skipped = $("skipped");
   skipped.hidden = other === 0;
-  skipped.textContent = `Skipped ${other} audio file(s) that are not WAV. To use them, convert ` +
-    "them to WAV, or run the narw-detect command-line tool.";
+  skipped.textContent = `Skipped ${other} audio file(s) that are not WAV or FLAC. To use them, ` +
+    "convert them to WAV, or run the narw-detect command-line tool.";
   next();
 }
 

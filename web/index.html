@@ -57,10 +57,10 @@
     tab, and nothing is uploaded.</p>
 
   <div id="drop">
-    <p>Drop WAV recordings or a folder here, or</p>
+    <p>Drop WAV or FLAC recordings or a folder here, or</p>
     <button type="button" id="pick-files">Choose recordings</button>
     <button type="button" id="pick-folder">Choose a folder</button>
-    <input type="file" id="files" multiple accept=".wav,.wave,audio/wav,audio/x-wav">
+    <input type="file" id="files" multiple accept=".wav,.wave,.flac,audio/wav,audio/x-wav,audio/flac">
     <input type="file" id="folder" webkitdirectory>
   </div>
   <p id="model-status" class="muted">Loading the model…</p>
@@ -80,10 +80,10 @@
     detection's confidence, from the threshold up to 1.</p>
 
   <h2>About</h2>
-  <p>The detector reads WAV files at any sample rate (only the first channel), brings them to
+  <p>The detector reads WAV and FLAC files at any sample rate (only the first channel), brings them to
     2 kHz, and scans them in 60 s windows. It gives the same detections as the
     <a href="https://github.com/deep-voice/narw-detector">narw-detector</a> command-line tool,
-    which also reads FLAC and AIFF. Its accuracy, and how it was trained, are described there.</p>
+    which also reads AIFF. Its accuracy, and how it was trained, are described there.</p>
   <p class="muted">The model runs with <a href="https://onnxruntime.ai/">ONNX Runtime Web</a>,
     loaded from the jsDelivr CDN.</p>
 </main>
