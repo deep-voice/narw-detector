@@ -75,14 +75,12 @@ export function Help() {
     <div className="veil" onClick={(e) => e.target === e.currentTarget && ui({ help: false })}>
       <div className="sheet">
         <div className="howto">
-          <h2>Reviewing a recording</h2>
+          <h2>Reviewing</h2>
           <ol>
-            <li>Press <kbd>J</kbd>, or click a detection in the strip below, to fly to it. <kbd>Space</kbd> plays
-              it at 4× speed, which lifts the call into easy hearing.</li>
-            <li><kbd>A</kbd> accepts it and <kbd>X</kbd> rejects it, and both move on to the next one. <kbd>1</kbd>–<kbd>8</kbd> label it.</li>
-            <li>Drag on the spectrogram to mark a call the model missed.</li>
-            <li>Download the reviewed table (top right). Your review is kept in this browser: add the same file
-              again later to pick it up.</li>
+            <li><kbd>J</kbd> next detection, <kbd>Space</kbd> play</li>
+            <li><kbd>A</kbd> accept, <kbd>X</kbd> reject, <kbd>1</kbd>–<kbd>8</kbd> label</li>
+            <li>Drag to mark a missed call</li>
+            <li>Reviewed table: top right. Reviews are saved in this browser.</li>
           </ol>
         </div>
         <div className="keys">

@@ -16,7 +16,7 @@ function Progress() {
   const minutes = stamps.length >= 3 ? Math.max(2000, stamps[stamps.length - 1] - stamps[0]) / 60000 : 0;
   const pace = minutes ? Math.round((stamps.length - 1) / minutes) : 0;
   return (
-    <button className="prog" title="Review progress. Click for the next unreviewed detection." onClick={goNextUnreviewed}>
+    <button className="prog" title="Next unreviewed (N)" onClick={goNextUnreviewed}>
       <svg viewBox="0 0 20 20">
         <circle cx="10" cy="10" r="7.5" fill="none" stroke="var(--ink-3)" strokeWidth="3" />
         <circle cx="10" cy="10" r="7.5" fill="none" stroke="var(--green)" strokeWidth="3" strokeLinecap="round"
@@ -72,7 +72,7 @@ export const TopBar = forwardRef<HTMLElement>(function TopBar(_, clock) {
         <button className="ib" aria-label="Next detection" title="Next detection (J)" onClick={() => step(1)}>
           <svg viewBox="0 0 16 16"><path d="M11.4 3H13v10h-1.6zM3 3v10l7.5-5z" /></svg>
         </button>
-        <div className="seg" title="Faster playback raises the pitch, which lifts low calls into easy hearing">
+        <div className="seg" title="Playback speed">
           {[1, 2, 4, 8].map((v) => (
             <button key={v} className={speed === v ? "on" : ""} onClick={() => setSpeed(v)}>{v}×</button>
           ))}
@@ -81,7 +81,7 @@ export const TopBar = forwardRef<HTMLElement>(function TopBar(_, clock) {
           Solo band
         </button>
         <input className="gain" type="range" min={0} max={80} step={1} value={gainDb} aria-label="Playback gain"
-          title={`Playback gain ${gainDb} dB. Loudness never changes the picture.`}
+          title={`Playback gain ${gainDb} dB`}
           onChange={(e) => { setPlayback({ gainDb: +e.target.value }); setGain(+e.target.value); }} />
         <div className="clock">
           <b ref={clock}>0:00.00</b> <span>/ {fmtTime(source?.duration ?? 0)}</span>
@@ -91,7 +91,7 @@ export const TopBar = forwardRef<HTMLElement>(function TopBar(_, clock) {
         {source && <Progress />}
         {source && (
           <button className="pill" onClick={() => void exportRaven()}
-            title="Download this recording's reviewed Raven table: the detections with your verdicts, labels and notes, and the calls you marked">
+            title="Download this recording's reviewed Raven table">
             <svg viewBox="0 0 16 16" className="line" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" /></svg>
             <span className="lbl2">Reviewed table</span>
           </button>

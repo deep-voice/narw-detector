@@ -214,7 +214,7 @@ function CallTab() {
     <div className="sec">
       <div className="empty">
         <b>No call selected</b>
-        <p>Click a detection to open it here. Double-click a call on the spectrogram to box it from its energy, or drag to mark one by hand.</p>
+        <p>Click a detection.</p>
         <button className="chip" onClick={goNextUnreviewed}>Next unreviewed <kbd>N</kbd></button>
       </div>
     </div>
@@ -429,8 +429,8 @@ function ModelsTab() {
             onChange={(e) => setTau(prim.id, +e.target.value)} />
           <div className={`note${off ? " off" : ""}`}>
             {off
-              ? `Display filter only. Off the model's declared operating point (${prim.threshold.toFixed(2)}).`
-              : "The model's declared operating point."}
+              ? `Display only. The tables use ${prim.threshold.toFixed(2)}.`
+              : "The model's operating point."}
           </div>
           <div className="bar">
             {above.length > 0 && (

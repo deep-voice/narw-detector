@@ -53,13 +53,13 @@ export function setSpeed(speed: number) {
 export function toggleSolo() {
   const solo = !app().solo;
   setPlayback({ solo });
-  toast(solo ? "Solo band on. Selections play filtered to their band" : "Solo band off");
+  toast(solo ? "Solo band on" : "Solo band off");
 }
 
 export function toggleFlat() {
   const flat = !app().disp.flat;
   setDisp({ flat });
-  toast(flat ? "Noise flattened, for the eye only" : "Raw levels");
+  toast(flat ? "Noise flattened" : "Raw levels");
 }
 
 export function setBand(f0: number, f1: number) {

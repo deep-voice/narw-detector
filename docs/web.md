@@ -20,7 +20,7 @@ jsDelivr CDN.
    progress, then its number of upcalls and a download button for its table. A file that cannot
    be read is marked, and the others go on. So is a FLAC file that was cut off (for example, a
    download that did not finish): the app says how much of it there is.
-3. *Download all tables (.zip)* gives every table in one ZIP file, in the same folders as the
+3. *Download all (.zip)* gives every table in one ZIP file, in the same folders as the
    recordings, with a reviewed table beside each recording you reviewed (see below).
 4. The list and its tables last as long as the page. The browser asks before you close or reload
    it: download the tables first.

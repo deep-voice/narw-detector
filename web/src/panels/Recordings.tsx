@@ -12,7 +12,7 @@ export function ModelStatus() {
   const error = useRecs((s) => s.modelError);
   if (model === "failed") return <div className="mstat bad" title={error}><i />The model could not load. {error}</div>;
   if (model === "loading") return <div className="mstat"><span className="spin" />Loading the model</div>;
-  return <div className="mstat ok"><i />Model ready · runs in this tab, {threads()}</div>;
+  return <div className="mstat ok" title={`Runs in this tab, ${threads()}`}><i />Model ready</div>;
 }
 
 function Status({ rec }: { rec: Rec }) {
@@ -62,7 +62,6 @@ function Row({ rec, open }: { rec: Rec; open: boolean }) {
 export function Recordings() {
   const recs = useRecs((s) => s.recs);
   const skipped = useRecs((s) => s.skipped);
-  const tau = useRecs((s) => s.config?.tau);
   const openId = useApp((s) => s.source?.sid);
   const done = recs.filter((r) => r.state === "done");
   const calls = done.reduce((n, r) => n + (r.calls ?? 0), 0);
@@ -74,31 +73,27 @@ export function Recordings() {
       <ModelStatus />
       <div className="rlist">
         {recs.map((r) => <Row key={r.id} rec={r} open={r.id === openId} />)}
-        {skipped > 0 && <div className="note rskip">{skipped} other audio file{skipped === 1 ? "" : "s"} left out: only WAV, FLAC and AIFF are read.</div>}
+        {skipped > 0 && <div className="note rskip">{skipped} other audio file{skipped === 1 ? "" : "s"} skipped (not WAV, FLAC or AIFF)</div>}
         <div className="radd">
           <button className="btn" onClick={() => pickFiles()}>
             <svg viewBox="0 0 16 16" className="line"><path d="M8 3v10M3 8h10" /></svg>
-            Add recordings
+            Add files
           </button>
           <button className="btn" onClick={() => pickFiles(true)}>
             <svg viewBox="0 0 16 16" className="line"><path d="M1.5 4.5v8h13v-6.5h-6l-1.5-1.5z" /></svg>
-            Add a folder
+            Add folder
           </button>
-          <span>or drop recordings anywhere on the page</span>
         </div>
       </div>
       <div className="rfoot">
         <div className="row">
           <span><b className="num">{done.length}</b> of {recs.length} scanned</span>
-          <span><b className="num">{calls}</b> call{calls === 1 ? "" : "s"}{tau !== undefined ? ` at ${tau.toFixed(2)}` : ""}</span>
+          <span><b className="num">{calls}</b> call{calls === 1 ? "" : "s"}</span>
         </div>
-        <button className="btn primary" disabled={!done.length} onClick={() => downloadAll(reviewedTables())}>
-          Download all tables (.zip)
+        <button className="btn primary" disabled={!done.length} onClick={() => downloadAll(reviewedTables())}
+          title="A Raven selection table per recording, and your reviewed table where there is one">
+          Download all (.zip)
         </button>
-        <div className="note">
-          One Raven selection table per recording, as <code>narw-detect</code> writes them: the calls at the
-          model's operating point. Recordings you reviewed also get a <code>.reviewed</code> table.
-        </div>
       </div>
     </aside>
   );

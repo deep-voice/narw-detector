@@ -44,7 +44,7 @@ export function Strip() {
     : job
       ? `Scanning ${Math.round(job.progress * 100)}%`
       : !hasRun
-        ? "The detector has not scanned this recording yet."
+        ? "Not scanned yet"
         : `${listed.length - (filter === "all" ? below : 0)} shown${below ? ` · ${below} below threshold` : ""}`;
   return (
     <footer className="strip">

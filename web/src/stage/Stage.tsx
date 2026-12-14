@@ -33,7 +33,7 @@ function Waiting() {
   return (
     <div className="welcome">
       <div className="waiting">
-        {busy ? <><span className="spin" /> {busy} · {Math.round(read * 100)}%</> : "Choose a recording on the left."}
+        {busy ? <><span className="spin" /> {busy} · {Math.round(read * 100)}%</> : "Choose a recording"}
       </div>
     </div>
   );
@@ -70,9 +70,8 @@ function ContactSheet() {
     <div className="gallery">
       <h2>Contact sheet</h2>
       <p>
-        {listed.length > SHEET_MAX ? `The strongest ${SHEET_MAX} of ${listed.length} detections. ` : "Every detection, strongest first. "}
-        Each thumbnail is exposed on its own so a faint call stays readable. Click to select, A to accept, X
-        to reject, Enter to open it in the timeline.
+        {listed.length > SHEET_MAX ? `The strongest ${SHEET_MAX} of ${listed.length}. ` : "Strongest first. "}
+        A accept, X reject, Enter open.
       </p>
       <div className="grid">
         {strongest.map((b) => (
@@ -173,10 +172,10 @@ export function Stage({ clock }: { clock: React.RefObject<HTMLElement> }) {
 
   return (
     <section className="stage">
-      <div className="cv ovWrap" title="The whole recording. Peak-hold, so it reads hotter than the detail view. Drag to move.">
+      <div className="cv ovWrap" title="The whole recording. Drag to move.">
         <canvas ref={r.ov} />
       </div>
-      <div className="cv waveWrap" hidden={!wave} title="Waveform at one scale for the whole recording. Drag to pan.">
+      <div className="cv waveWrap" hidden={!wave} title="Waveform. Drag to pan.">
         <canvas ref={r.wave} />
       </div>
       <div className={`cv specWrap${playing ? " playing" : ""}`} ref={r.wrap}>
