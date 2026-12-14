@@ -136,13 +136,14 @@ export function firwinKaiser(n, cutoff, beta = 5.0) {
   return h;
 }
 
-/** scipy.signal.resample_poly(x, up, down) from sampleRate to 2 kHz, for a signal of nIn
- *  samples, one block of output at a time. Output sample j is the filter applied at input
- *  position (j + remove) * down - pre, divided by up: the alignment resample_poly uses. */
+/** scipy.signal.resample_poly(x, up, down) from sampleRate to targetRate (2 kHz, the model's
+ *  rate, unless asked), for a signal of nIn samples, one block of output at a time. Output
+ *  sample j is the filter applied at input position (j + remove) * down - pre, divided by up:
+ *  the alignment resample_poly uses. */
 export class Resampler {
-  constructor(nIn, sampleRate) {
-    const g = gcd(TARGET_RATE, sampleRate);
-    this.up = TARGET_RATE / g;
+  constructor(nIn, sampleRate, targetRate = TARGET_RATE) {
+    const g = gcd(targetRate, sampleRate);
+    this.up = targetRate / g;
     this.down = sampleRate / g;
     this.nIn = nIn;
     this.nOut = Math.ceil((nIn * this.up) / this.down);
@@ -252,14 +253,16 @@ export function merge(events) {
 }
 
 /** One recording's merged events, every one at or above the floor (scan.scan_events).
- *  runWindow(Float32Array of one window) resolves to its frame probabilities;
- *  onProgress(windows done, windows in all) is called after each window. */
-export async function scanRecording(blob, cfg, runWindow, onProgress = () => {}) {
+ *  runWindow(Float32Array of one window) resolves to its frame probabilities, and is called on
+ *  the windows in order; onOpen(samples at 2 kHz) is called once the file is open, and
+ *  onProgress(windows done, windows in all) after each window. */
+export async function scanRecording(blob, cfg, runWindow, onProgress = () => {}, onOpen = () => {}) {
   const hop = Math.round(cfg.hop_s * cfg.sample_rate);
   if (Math.round(cfg.window_s * cfg.sample_rate) !== 2 * hop) {
     throw new Error("the scan assumes a window of two hops");
   }
   const source = await Source2k.open(blob, hop);
+  onOpen(source.length);
   const starts = windowStarts(source.length, cfg);
   const events = [];
   let prev = await source.block(0);
@@ -297,7 +300,7 @@ export function pyRound(x, digits) {
 }
 
 /** Python's repr of a float, for the numbers a table holds (no exponents). */
-function pyRepr(v) {
+export function pyRepr(v) {
   const s = String(v);
   return /[.e]/.test(s) ? s : `${s}.0`;
 }

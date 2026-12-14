@@ -24,7 +24,8 @@ you need to follow them. What the detector does and how to use it is in the [REA
 - `docs/training.md` (the training recipe), `docs/lfdcs.md` (LFDCS settings for `narw-mine`),
   `docs/raven.md` (the Raven Intelligence packages) and `docs/web.md` (the web app).
 - `notebooks/demo.ipynb`: runs the released model on a public NOAA recording.
-- `web/`: the web app, a static page that runs the ONNX model in the browser (`docs/web.md`).
+- `web/`: the web app, which runs the ONNX model in the browser and shows the recordings and the
+  detections for review (`docs/web.md`).
   `.github/workflows/pages.yml` publishes it to GitHub Pages.
 - The trained model is not in git. It is two assets of the GitHub Release `v0.1.0`: `weights.pt`
   (a PyTorch state_dict) and `config.json` (the architecture settings, the threshold τ with its
@@ -80,12 +81,15 @@ you need to follow them. What the detector does and how to use it is in the [REA
   the released weights compute. Run `narw-detect` on the same recording before and after such a
   change, compare the detections, and report the result.
 - Do not edit a released `config.json`: its τ and checksum belong to the release.
-- `web/pipeline.js` repeats, in JavaScript, the reading and resampling in `audio.py`, the windows
-  in `scan.py`, the decoding in `events.py` and the table in `raven.py`. Change both together:
-  `tests/test_web.py` runs it in Node and compares it with the package. `web/flac.js` decodes
-  FLAC, where Python has libFLAC (through soundfile); the same test compares them sample for
-  sample. After a change to `model.py` or `spectrogram.py`, export the model again with
-  `narw-onnx`.
+- `web/src/engine/pipeline.js` repeats, in JavaScript, the reading and resampling in `audio.py`,
+  the windows in `scan.py`, the decoding in `events.py` and the table in `raven.py`. Change both
+  together: `tests/test_web.py` runs it in Node and compares it with the package.
+  `web/src/engine/flac.js` decodes FLAC, where Python has libFLAC (through soundfile); the same
+  test compares them sample for sample. After a change to `model.py` or `spectrogram.py`, export
+  the model again with `narw-onnx`.
+- The web app's viewer draws its own spectrogram (`web/src/engine/dsp.ts`), in decibels, for the
+  eye only; the model never reads it. `tests/test_web_display.py` checks it against NumPy and
+  SciPy. Run `npm ci`, `npm test` and `npm run build` in `web/` after changing the app.
 
 ## Evaluation and claims
 

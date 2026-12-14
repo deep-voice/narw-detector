@@ -1,0 +1,104 @@
+// The recordings on the page: the detector's queue, what it found in each, and the tables.
+import { pickFiles } from "../actions";
+import { fmtTime } from "../lib/geometry";
+import { download, downloadAll, remove, tableName, useRecs, type Rec } from "../engine/recordings";
+import { openRec, useApp } from "../store";
+
+const threads = () => (self.crossOriginIsolated ? "multi-threaded" : "one thread");
+
+export function ModelStatus() {
+  const model = useRecs((s) => s.model);
+  const error = useRecs((s) => s.modelError);
+  if (model === "failed") return <div className="mstat bad" title={error}><i />The model could not load. {error}</div>;
+  if (model === "loading") return <div className="mstat"><span className="spin" />Loading the model</div>;
+  return <div className="mstat ok"><i />Model ready · runs in this tab, {threads()}</div>;
+}
+
+function Status({ rec }: { rec: Rec }) {
+  if (rec.state === "failed") return <span className="rs bad" title={rec.error}>{rec.error}</span>;
+  if (rec.state === "waiting") return <span className="rs">Waiting</span>;
+  if (rec.state === "scanning") {
+    return (
+      <span className="rs">
+        <span className="rbar"><i style={{ width: `${rec.progress * 100}%` }} /></span>
+        <span className="num">{Math.round(rec.progress * 100)}%</span>
+      </span>
+    );
+  }
+  return (
+    <span className="rs">
+      <b className={`num${rec.calls ? " hit" : ""}`}>{rec.calls}</b> call{rec.calls === 1 ? "" : "s"}
+      <span className="num"> · {fmtTime(rec.duration ?? 0, 0)}</span>
+    </span>
+  );
+}
+
+function Row({ rec, open }: { rec: Rec; open: boolean }) {
+  const slash = rec.path.lastIndexOf("/");
+  return (
+    <div className={`rrow${open ? " on" : ""}`}>
+      <button className="rmain" onClick={() => void openRec(rec.id)} title={rec.path}>
+        <span className="rname">
+          {slash >= 0 && <span className="rdir">{rec.path.slice(0, slash + 1)}</span>}
+          {rec.path.slice(slash + 1)}
+        </span>
+        <Status rec={rec} />
+      </button>
+      {rec.state === "done" ? (
+        <button className="ib" title={`Download ${tableName(rec.path).split("/").pop()}`} aria-label="Download its table"
+          onClick={() => download(tableName(rec.path).split("/").pop()!, new Blob([rec.table!], { type: "text/plain" }))}>
+          <svg viewBox="0 0 16 16" className="line"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" /></svg>
+        </button>
+      ) : rec.state !== "scanning" ? (
+        <button className="ib" title="Remove from the list" aria-label="Remove" onClick={() => remove(rec.id)}>
+          <svg viewBox="0 0 16 16" className="line"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg>
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+export function Recordings() {
+  const recs = useRecs((s) => s.recs);
+  const skipped = useRecs((s) => s.skipped);
+  const tau = useRecs((s) => s.config?.tau);
+  const openId = useApp((s) => s.source?.sid);
+  const done = recs.filter((r) => r.state === "done");
+  const calls = done.reduce((n, r) => n + (r.calls ?? 0), 0);
+  return (
+    <aside className="recs">
+      <div className="rhead">
+        <h3>Recordings <span className="num">{recs.length}</span></h3>
+      </div>
+      <ModelStatus />
+      <div className="rlist">
+        {recs.map((r) => <Row key={r.id} rec={r} open={r.id === openId} />)}
+        {skipped > 0 && <div className="note rskip">{skipped} other audio file{skipped === 1 ? "" : "s"} left out: only WAV and FLAC are read.</div>}
+        <div className="radd">
+          <button className="btn" onClick={() => pickFiles()}>
+            <svg viewBox="0 0 16 16" className="line"><path d="M8 3v10M3 8h10" /></svg>
+            Add recordings
+          </button>
+          <button className="btn" onClick={() => pickFiles(true)}>
+            <svg viewBox="0 0 16 16" className="line"><path d="M1.5 4.5v8h13v-6.5h-6l-1.5-1.5z" /></svg>
+            Add a folder
+          </button>
+          <span>or drop WAV or FLAC files anywhere on the page</span>
+        </div>
+      </div>
+      <div className="rfoot">
+        <div className="row">
+          <span><b className="num">{done.length}</b> of {recs.length} scanned</span>
+          <span><b className="num">{calls}</b> call{calls === 1 ? "" : "s"}{tau !== undefined ? ` at ${tau.toFixed(2)}` : ""}</span>
+        </div>
+        <button className="btn primary" disabled={!done.length} onClick={downloadAll}>
+          Download all tables (.zip)
+        </button>
+        <div className="note">
+          One Raven selection table per recording, as <code>narw-detect</code> writes them: the calls at the
+          model's operating point.
+        </div>
+      </div>
+    </aside>
+  );
+}

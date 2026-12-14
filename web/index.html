@@ -1,92 +1,14 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NARW upcall detector</title>
-<style>
-  :root {
-    color-scheme: light dark;
-    --fg: #1d2430; --muted: #5d6675; --bg: #ffffff; --panel: #f4f6f9; --line: #d9dee6;
-    --accent: #1f6feb; --ok: #1a7f37; --bad: #c62828;
-    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --fg: #e6e9ee; --muted: #9aa3b2; --bg: #14181f; --panel: #1c222b; --line: #2e3642;
-            --accent: #58a6ff; --ok: #3fb950; --bad: #f47067; }
-  }
-  body { margin: 0; color: var(--fg); background: var(--bg); }
-  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 48px; }
-  h1 { font-size: 1.6rem; margin: 0 0 4px; }
-  h2 { font-size: 1.1rem; margin: 32px 0 8px; }
-  p { margin: 8px 0; }
-  .muted { color: var(--muted); }
-  .error { color: var(--bad); }
-  #drop {
-    margin: 24px 0 12px; padding: 28px 20px; text-align: center; border: 2px dashed var(--line);
-    border-radius: 12px; background: var(--panel);
-  }
-  #drop.over { border-color: var(--accent); }
-  #drop p { margin: 0 0 14px; }
-  button, .button {
-    font: inherit; padding: 8px 16px; margin: 0 4px; border-radius: 8px; cursor: pointer;
-    border: 1px solid var(--line); background: var(--bg); color: var(--fg);
-  }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button:disabled { opacity: 0.5; cursor: default; }
-  input[type=file] { display: none; }
-  #recordings { list-style: none; padding: 0; margin: 16px 0; }
-  #recordings li {
-    display: grid; grid-template-columns: 1fr 160px; gap: 4px 16px; align-items: center;
-    padding: 10px 0; border-bottom: 1px solid var(--line);
-  }
-  .name { overflow-wrap: anywhere; }
-  .result { grid-column: 1 / -1; font-size: 0.92rem; }
-  .result a { margin-left: 8px; }
-  progress { width: 160px; }
-  ol { padding-left: 22px; }
-  code { font-size: 0.92em; }
-</style>
-</head>
-<body>
-<main>
-  <h1>NARW upcall detector</h1>
-  <p>Finds North Atlantic right whale upcalls in your recordings and makes a Raven selection table
-    for each one, with one selection on each upcall.</p>
-  <p class="muted">Your recordings stay on your computer: the detector runs inside this browser
-    tab, and nothing is uploaded.</p>
-
-  <div id="drop">
-    <p>Drop WAV or FLAC recordings or a folder here, or</p>
-    <button type="button" id="pick-files">Choose recordings</button>
-    <button type="button" id="pick-folder">Choose a folder</button>
-    <input type="file" id="files" multiple accept=".wav,.wave,.flac,audio/wav,audio/x-wav,audio/flac">
-    <input type="file" id="folder" webkitdirectory>
-  </div>
-  <p id="model-status" class="muted">Loading the model…</p>
-  <p id="skipped" class="muted" hidden></p>
-
-  <ul id="recordings"></ul>
-  <p><button type="button" id="download-all" class="primary" disabled>Download all tables (.zip)</button></p>
-
-  <h2>Open a table in Raven</h2>
-  <ol>
-    <li>Open the recording in Raven Pro (or Raven Lite).</li>
-    <li>Choose <em>File &gt; Open Selection Table</em>, and pick the recording's
-      <code>.selections.txt</code>.</li>
-  </ol>
-  <p>Each selection spans one upcall in time. The detector does not measure frequency, so every
-    selection has the same 50–250 Hz band. The <code>Confidence</code> column holds each
-    detection's confidence, from the threshold up to 1.</p>
-
-  <h2>About</h2>
-  <p>The detector reads WAV and FLAC files at any sample rate (only the first channel), brings them to
-    2 kHz, and scans them in 60 s windows. It gives the same detections as the
-    <a href="https://github.com/deep-voice/narw-detector">narw-detector</a> command-line tool,
-    which also reads AIFF. Its accuracy, and how it was trained, are described there.</p>
-  <p class="muted">The model runs with <a href="https://onnxruntime.ai/">ONNX Runtime Web</a>,
-    loaded from the jsDelivr CDN.</p>
-</main>
-<script type="module" src="app.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Find North Atlantic right whale upcalls in your recordings. The model runs in your browser: the recordings never leave your computer." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%230a101b'/%3E%3Cpath d='M3.5 15c2.5 0 3.2-2 5-5.5S12 4 14.5 4' stroke='%235ce1e6' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
+    <title>Right whale upcall detector</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

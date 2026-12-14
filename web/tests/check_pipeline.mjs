@@ -1,5 +1,5 @@
-// Runs web/pipeline.js on one WAV file for tests/test_web.py, which compares the results with the
-// Python package's:
+// Runs web/src/engine/pipeline.js on one WAV file for tests/test_web.py, which compares the
+// results with the Python package's:
 //
 //     node web/tests/check_pipeline.mjs narw_upcall.json RECORDING.wav OUT_DIR
 //
@@ -10,7 +10,7 @@
 import { mkdirSync, openAsBlob, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { detections, scanRecording, selectionTable, Source2k } from "../pipeline.js";
+import { detections, scanRecording, selectionTable, Source2k } from "../src/engine/pipeline.js";
 
 const FRAME_SPAN = 259;
 

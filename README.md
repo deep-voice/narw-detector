@@ -156,10 +156,11 @@ the model on it.
 
 ### In your web browser, without installing anything
 
-The [web app](https://deep-voice.github.io/narw-detector/) runs the detector in the browser, on any
-operating system. Drop WAV or FLAC recordings on the page, and it makes the same Raven Pro selection table
-as `narw-detect` for each one. The recordings are not uploaded: everything runs on your computer.
-See [docs/web.md](docs/web.md).
+The [web app](https://deep-voice.github.io/narw-detector/) runs the detector in the browser, on
+any operating system. Drop WAV or FLAC recordings on the page, and it makes the same Raven Pro
+selection table as `narw-detect` for each one. It also shows each recording as a spectrogram,
+with the detections on it, for you to listen to and review. The recordings are not uploaded:
+everything runs on your computer. See [docs/web.md](docs/web.md).
 
 ### In Raven Intelligence, without Python
 

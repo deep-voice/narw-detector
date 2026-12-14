@@ -1,4 +1,4 @@
-"""The web app's pipeline (web/pipeline.js), run in Node, against the package's own.
+"""The web app's pipeline (web/src/engine/pipeline.js), run in Node, against the package's own.
 
 Each WAV or FLAC file is read, resampled to 2 kHz, scanned, decoded and written as a selection
 table by both. The network is replaced on both sides by the same stand-in (see web/tests/
@@ -98,7 +98,8 @@ def flac_test_signal(sr: int) -> np.ndarray:
 @pytest.mark.parametrize("level", [0.0, 0.5, 1.0])
 @pytest.mark.parametrize("subtype", ["PCM_S8", "PCM_16", "PCM_24"])
 def test_web_flac_decoder_matches_soundfile(tmp_path, subtype, level):
-    """web/flac.js against libFLAC (through soundfile), sample for sample, mono and stereo."""
+    """web/src/engine/flac.js against libFLAC (via soundfile), sample for sample, mono and
+    stereo."""
     x = flac_test_signal(8000)
     for name, audio in [("mono.flac", x[:, 0]), ("stereo.flac", x)]:
         path = tmp_path / name

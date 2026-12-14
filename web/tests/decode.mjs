@@ -1,11 +1,11 @@
-// Decodes one audio file with web/pipeline.js's reader, for tests/test_web.py:
+// Decodes one audio file with web/src/engine/pipeline.js's reader, for tests/test_web.py:
 //
 //     node web/tests/decode.mjs RECORDING OUT.f32
 //
 // Writes the first channel at the file's own sample rate, raw float32.
 import { openAsBlob, writeFileSync } from "node:fs";
 
-import { openAudio } from "../pipeline.js";
+import { openAudio } from "../src/engine/pipeline.js";
 
 const [path, out] = process.argv.slice(2);
 const audio = await openAudio(await openAsBlob(path));
