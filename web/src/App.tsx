@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { addRecordings, commands, goNextUnreviewed, step, togglePlay, verdict } from "./actions";
-import { filesOfDrop, useRecs } from "./engine/recordings";
+import { filesOfDrop } from "./engine/folders";
+import { useRecs } from "./engine/recordings";
 import { Inspector } from "./panels/Inspector";
 import { Landing } from "./panels/Landing";
 import { Help, Palette, Toast } from "./panels/Overlays";

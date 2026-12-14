@@ -14,11 +14,16 @@ export interface Config {
 
 export type Event = [t0: number, t1: number, confidence: number];
 
-export interface Rec {
-  id: string;
+/** A recording as it comes in: the file, its path within the folder it came in ("folder/sub/a.wav")
+ *  or its name, and that folder when the browser can write into it (engine/folders.ts). */
+export interface Entry {
   file: File;
-  /** Where it was in the dropped folder, or its name. */
   path: string;
+  root?: FileSystemDirectoryHandle;
+}
+
+export interface Rec extends Entry {
+  id: string;
   state: "waiting" | "scanning" | "done" | "failed";
   progress: number;
   error?: string;
@@ -105,10 +110,10 @@ addEventListener("beforeunload", (e) => {
 });
 
 /** Adds recordings (WAV, FLAC or AIFF) to the queue; other audio files are counted as skipped. */
-export function addFiles(entries: { file: File; path: string }[]) {
+export function addFiles(entries: Entry[]) {
   const fresh: Rec[] = entries
     .filter((e) => RECORDING.test(e.file.name))
-    .map((e) => ({ id: `rec${++counter}`, file: e.file, path: e.path, state: "waiting", progress: 0 }));
+    .map((e) => ({ ...e, id: `rec${++counter}`, state: "waiting", progress: 0 }));
   const skipped = entries.filter((e) => OTHER_AUDIO.test(e.file.name)).length;
   set((s) => ({ recs: [...s.recs, ...fresh], skipped: s.skipped + skipped }));
   next();
@@ -149,32 +154,3 @@ export function downloadAll(reviewed: Map<string, string>) {
   });
   download("narw_upcall_tables.zip", zipBlob(files));
 }
-
-/** Every file under a dropped file or folder, with its path. */
-async function entryFiles(entry: FileSystemEntry): Promise<{ file: File; path: string }[]> {
-  if (entry.isFile) {
-    const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
-    return [{ file, path: entry.fullPath.replace(/^\//, "") }];
-  }
-  const reader = (entry as FileSystemDirectoryEntry).createReader();
-  const out: { file: File; path: string }[] = [];
-  for (;;) {
-    const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
-    if (!batch.length) return out;
-    for (const e of batch) out.push(...(await entryFiles(e)));
-  }
-}
-
-/** The files in a drop of files or folders. */
-export async function filesOfDrop(data: DataTransfer) {
-  // Read every item now: the drop's data is gone once its event handler returns.
-  const items = [...data.items].filter((i) => i.kind === "file")
-    .map((i) => ({ entry: i.webkitGetAsEntry(), file: i.getAsFile() }));
-  const lists = await Promise.all(items.map(({ entry, file }) =>
-    entry ? entryFiles(entry) : file ? [{ file, path: file.name }] : []));
-  return lists.flat();
-}
-
-/** The recordings chosen in a file input (one file, several, or a folder). */
-export const filesOfInput = (input: HTMLInputElement) =>
-  [...(input.files ?? [])].map((file) => ({ file, path: file.webkitRelativePath || file.name }));

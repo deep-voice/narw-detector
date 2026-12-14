@@ -1,7 +1,8 @@
 // Actions that need both the store and the stage, and the one list of commands that the keyboard,
 // the command palette and the shortcut sheet all read.
-import { api } from "./engine/api";
-import { addFiles, filesOfInput } from "./engine/recordings";
+import { api, reviewedTables } from "./engine/api";
+import { canWriteFolders, chooseFolder, filesOfFolder, filesOfInput, saveToFolders } from "./engine/folders";
+import { addFiles, type Entry } from "./engine/recordings";
 import { stop } from "./audio/player";
 import { parseFileTime } from "./lib/geometry";
 import { COLORMAPS } from "./lib/pixels";
@@ -11,6 +12,7 @@ import {
   app,
   autoLevel,
   bulkAccept,
+  flushReview,
   judge,
   nextUnreviewed,
   openRec,
@@ -66,22 +68,44 @@ export function setBand(f0: number, f1: number) {
   view.setFreq(f0, f1);
 }
 
-/** Adds the recordings in the files or folder the user picks; opens the first if none is open. */
-export function pickFiles(folder = false) {
+/** Adds the recordings in the files or folder the user picks; opens the first if none is open.
+ *  Where the browser can write into a folder, the folder comes through its own dialog. */
+export async function pickFiles(folder = false) {
+  if (folder && canWriteFolders) {
+    try {
+      const root = await chooseFolder();
+      if (root) addRecordings(await filesOfFolder(root));
+    } catch (e) {
+      toast(`Could not read that folder. ${e instanceof Error ? e.message : e}`);
+    }
+    return;
+  }
   const input = Object.assign(document.createElement("input"), { type: "file", multiple: true, accept: ".wav,.wave,.flac,.aif,.aiff,.aifc" });
   input.webkitdirectory = folder;
   input.onchange = () => addRecordings(filesOfInput(input));
   input.click();
 }
 
-export function addRecordings(entries: { file: File; path: string }[]) {
+export function addRecordings(entries: Entry[]) {
   const fresh = addFiles(entries);
   if (!fresh.length) return toast("No WAV, FLAC or AIFF recordings there");
   if (!app().source && !app().busy) void openRec(fresh[0].id);
 }
 
+/** Writes every table next to its recording, in the folders the browser may write into. */
+export async function saveTables() {
+  flushReview();
+  try {
+    const n = await saveToFolders(reviewedTables());
+    if (n !== null) toast(`Saved ${n} table${n === 1 ? "" : "s"} next to the recordings`);
+  } catch (e) {
+    toast(`Could not save. ${e instanceof Error ? e.message : e}`);
+  }
+}
+
 /** Downloads the open recording's reviewed table. */
 export async function exportRaven() {
+  flushReview();
   const { source } = app();
   if (!source) return;
   try {

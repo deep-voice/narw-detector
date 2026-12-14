@@ -243,6 +243,7 @@ export function autoLevel() {
 /** Shows one of the recordings on the page. One the detector has not finished is scanned next,
  *  and its detections appear when the scan is done. */
 export async function openRec(id: string) {
+  flushReview();
   set({ busy: "Reading the recording" });
   try {
     const source = await api.open(id);
@@ -370,9 +371,19 @@ function commit(ann: Annotations) {
   saveTimer = window.setTimeout(saveNow, 500);
 }
 function saveNow() {
+  saveTimer = 0;
   const { source, ann } = app();
   if (source) api.saveAnnotations(source.sid, ann).catch((e) => fail("Your review was not saved", e));
 }
+
+/** Writes the open recording's review now if a change is waiting (changes are written 0.5 s after
+ *  the last one): before a table is made from it, another recording opens, or the page goes. */
+export function flushReview() {
+  if (!saveTimer) return;
+  window.clearTimeout(saveTimer);
+  saveNow();
+}
+addEventListener("beforeunload", flushReview);
 
 export function undo() {
   const { undo: stack } = app();

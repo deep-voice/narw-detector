@@ -1,9 +1,9 @@
 // The recordings on the page: the detector's queue, what it found in each, and the tables.
-import { pickFiles } from "../actions";
+import { pickFiles, saveTables } from "../actions";
 import { fmtTime } from "../lib/geometry";
 import { reviewedTables } from "../engine/api";
 import { download, downloadAll, remove, tableName, useRecs, type Rec } from "../engine/recordings";
-import { openRec, useApp } from "../store";
+import { flushReview, openRec, useApp } from "../store";
 
 const threads = () => (self.crossOriginIsolated ? "multi-threaded" : "one thread");
 
@@ -65,6 +65,7 @@ export function Recordings() {
   const openId = useApp((s) => s.source?.sid);
   const done = recs.filter((r) => r.state === "done");
   const calls = done.reduce((n, r) => n + (r.calls ?? 0), 0);
+  const savable = done.some((r) => r.root);
   return (
     <aside className="recs">
       <div className="rhead">
@@ -90,7 +91,13 @@ export function Recordings() {
           <span><b className="num">{done.length}</b> of {recs.length} scanned</span>
           <span><b className="num">{calls}</b> call{calls === 1 ? "" : "s"}</span>
         </div>
-        <button className="btn primary" disabled={!done.length} onClick={() => downloadAll(reviewedTables())}
+        {savable && (
+          <button className="btn primary" onClick={() => void saveTables()}
+            title="Writes each table next to its recording. The browser asks for permission to edit the folder.">
+            Save tables in the folder
+          </button>
+        )}
+        <button className={`btn${savable ? "" : " primary"}`} disabled={!done.length} onClick={() => { flushReview(); downloadAll(reviewedTables()); }}
           title="A Raven selection table per recording, and your reviewed table where there is one">
           Download all (.zip)
         </button>

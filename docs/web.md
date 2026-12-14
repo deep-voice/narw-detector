@@ -21,7 +21,12 @@ jsDelivr CDN.
    be read is marked, and the others go on. So is a FLAC file that was cut off (for example, a
    download that did not finish): the app says how much of it there is.
 3. *Download all (.zip)* gives every table in one ZIP file, in the same folders as the
-   recordings, with a reviewed table beside each recording you reviewed (see below).
+   recordings, with a reviewed table beside each recording you reviewed (see below). In Chrome
+   and Edge, recordings added as a folder can instead have their tables written into that folder,
+   next to each recording: *Save tables in the folder*. The browser asks for permission to edit
+   the folder, and the app asks before replacing a table that is already there and differs.
+   Firefox and Safari cannot write to your folders: unzip the ZIP file into the recordings'
+   folder for the same result.
 4. The list and its tables last as long as the page. The browser asks before you close or reload
    it: download the tables first.
 
@@ -132,7 +137,9 @@ A [React](https://react.dev/) app in TypeScript, built by Vite. The parts:
     do not play 2 kHz audio) and the box tools. `tests/test_web_display.py` checks it against
     NumPy and SciPy.
   - `api.ts`: what the viewer asks the engine for; `recordings.ts`: the list of recordings and
-    the detector's queue; `zip.js`: the ZIP file of all tables.
+    the detector's queue; `folders.ts`: reading dropped or chosen files and folders, and writing
+    the tables back into a folder (the File System Access API); `zip.js`: the ZIP file of all
+    tables.
 - `web/src/stage/`: the spectrogram, drawn with WebGL from the tiles, and the mouse.
 - `web/src/panels/`: the rest of the page. `web/src/store.ts` holds its state and the review.
 - `web/public/sw.js`: a service worker that adds the two headers (`Cross-Origin-Opener-Policy`
