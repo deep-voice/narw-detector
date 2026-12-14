@@ -3,7 +3,7 @@
 // browser.
 import type { SpecMeta, SpecParams } from "../lib/geometry";
 import { pyRepr, pyRound } from "./pipeline.js";
-import { download, fileKey, recById, scanFirst, tableName, useRecs, type Rec } from "./recordings";
+import { downloadTable, fileKey, recById, scanFirst, tableName, useRecs, type Rec } from "./recordings";
 
 export interface Source {
   sid: string;
@@ -176,9 +176,6 @@ function reviewTable(rec: Rec) {
   return { text: [head.join("\t"), ...lines].join("\n") + "\n", rows: rows.length };
 }
 
-/** "a.wav" -> "a.reviewed.selections.txt". */
-const reviewedName = (path: string) => tableName(path).replace(/\.selections\.txt$/, ".reviewed.selections.txt");
-
 /** The review tables of the scanned recordings that have a review (a verdict, an edit or a mark),
  *  by recording id. */
 export function reviewedTables() {
@@ -243,13 +240,12 @@ export const api = {
     localStorage.setItem(reviewKey(recOf(sid)), JSON.stringify(ann));
     return { ok: true };
   },
-  /** Downloads the review table. */
+  /** Downloads the review table, for the Raven chosen. */
   exportRaven: async (sid: string) => {
     const rec = recOf(sid);
     const { text, rows } = reviewTable(rec);
-    const name = reviewedName(rec.path);
-    download(name.split("/").pop()!, new Blob([text], { type: "text/plain" }));
-    return { path: name, rows };
+    downloadTable(rec, text);
+    return { path: tableName(rec.path, true), rows };
   },
   prefs: async () => JSON.parse(localStorage.getItem("narw-prefs") ?? "{}"),
   savePrefs: async (p: object) => localStorage.setItem("narw-prefs", JSON.stringify(p)),

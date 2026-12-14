@@ -2,7 +2,7 @@
 import { pickFiles, saveTables } from "../actions";
 import { fmtTime } from "../lib/geometry";
 import { reviewedTables } from "../engine/api";
-import { download, downloadAll, remove, tableName, useRecs, type Rec } from "../engine/recordings";
+import { downloadAll, downloadTable, remove, setRaven, tableName, useRecs, type Rec } from "../engine/recordings";
 import { flushReview, openRec, useApp } from "../store";
 
 const threads = () => (self.crossOriginIsolated ? "multi-threaded" : "one thread");
@@ -35,19 +35,23 @@ function Status({ rec }: { rec: Rec }) {
 }
 
 function Row({ rec, open }: { rec: Rec; open: boolean }) {
+  useRecs((s) => s.raven);
   const slash = rec.path.lastIndexOf("/");
   return (
     <div className={`rrow${open ? " on" : ""}`}>
       <button className="rmain" onClick={() => void openRec(rec.id)} title={rec.path}>
         <span className="rname">
-          {slash >= 0 && <span className="rdir">{rec.path.slice(0, slash + 1)}</span>}
-          {rec.path.slice(slash + 1)}
+          {/* Cut from the left (the name's end matters most), but read left to right. */}
+          <bdi dir="ltr">
+            {slash >= 0 && <span className="rdir">{rec.path.slice(0, slash + 1)}</span>}
+            {rec.path.slice(slash + 1)}
+          </bdi>
         </span>
         <Status rec={rec} />
       </button>
       {rec.state === "done" ? (
-        <button className="ib" title={`Download ${tableName(rec.path).split("/").pop()}`} aria-label="Download its table"
-          onClick={() => download(tableName(rec.path).split("/").pop()!, new Blob([rec.table!], { type: "text/plain" }))}>
+        <button className="ib" title={`Download ${tableName(rec.path)}`} aria-label="Download its table"
+          onClick={() => downloadTable(rec)}>
           <svg viewBox="0 0 16 16" className="line"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" /></svg>
         </button>
       ) : rec.state !== "scanning" ? (
@@ -66,6 +70,7 @@ export function Recordings() {
   const done = recs.filter((r) => r.state === "done");
   const calls = done.reduce((n, r) => n + (r.calls ?? 0), 0);
   const savable = done.some((r) => r.root);
+  const raven = useRecs((s) => s.raven);
   return (
     <aside className="recs">
       <div className="rhead">
@@ -91,14 +96,23 @@ export function Recordings() {
           <span><b className="num">{done.length}</b> of {recs.length} scanned</span>
           <span><b className="num">{calls}</b> call{calls === 1 ? "" : "s"}</span>
         </div>
+        <div className="row">
+          <span>Tables for Raven</span>
+          <div className="seg" title="The table each download button gives">
+            <button className={raven === "pro" ? "on" : ""} onClick={() => setRaven("pro")}
+              title="Raven Pro: a selection table (.selections.txt)">Pro</button>
+            <button className={raven === "annotate" ? "on" : ""} onClick={() => setRaven("annotate")}
+              title="Raven Annotate: a .raventable, which opens the recording too">Annotate</button>
+          </div>
+        </div>
         {savable && (
           <button className="btn primary" onClick={() => void saveTables()}
-            title="Writes each table next to its recording. The browser asks for permission to edit the folder.">
+            title="Writes the tables for both Ravens next to each recording. The browser asks for permission to edit the folder.">
             Save tables in the folder
           </button>
         )}
         <button className={`btn${savable ? "" : " primary"}`} disabled={!done.length} onClick={() => { flushReview(); downloadAll(reviewedTables()); }}
-          title="A Raven selection table per recording, and your reviewed table where there is one">
+          title="The tables for both Ravens, for every recording and every review">
           Download all (.zip)
         </button>
       </div>

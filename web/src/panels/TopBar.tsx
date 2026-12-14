@@ -3,6 +3,7 @@ import { exportRaven, fileWhen, goNextUnreviewed, setSpeed, step, togglePlay, to
 import { fmtTime } from "../lib/geometry";
 import { setGain } from "../audio/player";
 import { boxesOf, setPlayback, stepRec, ui, useApp } from "../store";
+import { tableName, useRecs } from "../engine/recordings";
 
 const Chevron = ({ d }: { d: string }) => (
   <svg viewBox="0 0 16 16" className="line"><path d={d} /></svg>
@@ -28,6 +29,7 @@ function Progress() {
 }
 
 export const TopBar = forwardRef<HTMLElement>(function TopBar(_, clock) {
+  useRecs((s) => s.raven);
   const source = useApp((s) => s.source);
   const speed = useApp((s) => s.speed);
   const gainDb = useApp((s) => s.gainDb);
@@ -91,7 +93,7 @@ export const TopBar = forwardRef<HTMLElement>(function TopBar(_, clock) {
         {source && <Progress />}
         {source && (
           <button className="pill" onClick={() => void exportRaven()}
-            title="Download this recording's reviewed Raven table">
+            title={`Download the reviewed table, ${tableName(source.name, true)}`}>
             <svg viewBox="0 0 16 16" className="line" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" /></svg>
             <span className="lbl2">Reviewed table</span>
           </button>

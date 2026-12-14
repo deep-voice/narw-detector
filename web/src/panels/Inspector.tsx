@@ -268,6 +268,12 @@ function LevelsControl() {
     }
   }, [levels, disp.loDb, disp.hiDb, disp.cmap]);
 
+  // The sliders move the same black and white points: brightness their middle (right is
+  // brighter), contrast the dB between them (right is narrower).
+  const mid = (disp.loDb + disp.hiDb) / 2;
+  const range = disp.hiDb - disp.loDb;
+  const setWindow = (m: number, r: number) => setDisp({ loDb: m - r / 2, hiDb: m + r / 2, auto: false });
+
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
@@ -293,6 +299,14 @@ function LevelsControl() {
     <>
       <div className="lv" onPointerDown={onDown} title="Drag the edges to set black and white points. Drag the middle for brightness.">
         <canvas ref={ref} />
+      </div>
+      <div className="row lvr"><span>Brightness</span>
+        <input type="range" min={-HIST.hi} max={-HIST.lo} step={1} value={-mid} aria-label="Brightness"
+          onChange={(e) => setWindow(-e.target.valueAsNumber, range)} />
+      </div>
+      <div className="row lvr"><span>Contrast</span>
+        <input type="range" min={HIST.lo - HIST.hi} max={-6} step={1} value={-range} aria-label="Contrast"
+          onChange={(e) => setWindow(mid, -e.target.valueAsNumber)} />
       </div>
       <div className="row">
         <span>Floor <b className="num">{disp.loDb.toFixed(0)} dB</b></span>

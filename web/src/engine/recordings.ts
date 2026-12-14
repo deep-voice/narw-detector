@@ -47,10 +47,17 @@ interface RecsState {
   config: Config | null;
   /** Audio files that are not WAV, FLAC or AIFF, left out. */
   skipped: number;
+  /** The Raven the download buttons make tables for. */
+  raven: Raven;
 }
+
+/** Raven Pro reads selection tables (.selections.txt), Raven Annotate its own .raventable. */
+export type Raven = "pro" | "annotate";
+const EXT: Record<Raven, string> = { pro: ".selections.txt", annotate: ".raventable" };
 
 export const useRecs = create<RecsState>(() => ({
   recs: [], model: "loading", modelError: "", config: null, skipped: 0,
+  raven: localStorage.getItem("narw-raven") === "annotate" ? "annotate" : "pro",
 }));
 export const recs = useRecs.getState;
 const set = useRecs.setState;
@@ -61,9 +68,6 @@ const OTHER_AUDIO = /\.(mp3|ogg|m4a|sud|x3)$/i;
 export const recById = (id: string) => recs().recs.find((r) => r.id === id);
 /** The browser's key for a file's saved review: the same file dropped again finds it. */
 export const fileKey = (r: Rec) => `${r.file.name}|${r.file.size}|${r.file.lastModified}`;
-/** "deployment/a.wav" -> "deployment/a.selections.txt", as narw-detect names its tables. */
-export const tableName = (path: string) => path.replace(/\.[^./]*$/, "") + ".selections.txt";
-
 /** A scanned recording's tables, by their paths beside the recording's: narw-detect's selection
  *  table and Raven Workbench table, and the reviewed pair when it has a review. A page cannot
  *  know where a folder is on the computer, so the .raventable names the recording "~/" + its
@@ -72,10 +76,29 @@ export const tableName = (path: string) => path.replace(/\.[^./]*$/, "") + ".sel
 export function tablesOf(r: Rec, review?: string) {
   const stem = r.path.replace(/\.[^./]*$/, "");
   const kinds: [string, string][] = [["", r.table!], ...(review ? [[".reviewed", review] as [string, string]] : [])];
-  return kinds.flatMap(([kind, text]) => [
-    { path: `${stem}${kind}.selections.txt`, text },
-    { path: `${stem}${kind}.raventable`, text: workbenchTable(text, `~/${r.path}`, r.format) },
-  ]);
+  return kinds.flatMap(([kind, text]) => (["pro", "annotate"] as const).map((raven) => (
+    { path: `${stem}${kind}${EXT[raven]}`, text: forRaven(raven, r, text) })));
+}
+
+/** A selection table of the recording, as the given Raven reads it. */
+const forRaven = (raven: Raven, r: Rec, table: string) =>
+  raven === "pro" ? table : workbenchTable(table, `~/${r.path}`, r.format);
+
+/** "folder/a.wav" -> "a.selections.txt" or "a.raventable" (".reviewed" before it for a review),
+ *  for the Raven chosen: the file a download button gives. */
+export const tableName = (path: string, reviewed = false) =>
+  path.replace(/^.*\//, "").replace(/\.[^.]*$/, "") + (reviewed ? ".reviewed" : "") + EXT[recs().raven];
+
+/** Downloads the recording's table, or the review's when given, for the Raven chosen. */
+export function downloadTable(r: Rec, review?: string) {
+  const { raven } = recs();
+  const type = raven === "pro" ? "text/plain" : "application/json";
+  download(tableName(r.path, review !== undefined), new Blob([forRaven(raven, r, review ?? r.table!)], { type }));
+}
+
+export function setRaven(raven: Raven) {
+  localStorage.setItem("narw-raven", raven);
+  set({ raven });
 }
 
 function update(id: string, patch: Partial<Rec>) {

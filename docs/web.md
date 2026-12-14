@@ -17,16 +17,17 @@ jsDelivr CDN.
    FLAC can be up to 24-bit. For other formats or encodings (MP3, or μ-law WAV, for example),
    convert the files to WAV, or use [`narw-detect`](../README.md#detect-upcalls).
 2. The recordings are listed on the left and processed one at a time. Each one shows its
-   progress, then its number of upcalls and a download button for its table. A file that cannot
+   progress, then its number of upcalls and a download button for its table. *Tables for* (below
+   the list) chooses which Raven that button makes the table for. A file that cannot
    be read is marked, and the others go on. So is a FLAC file that was cut off (for example, a
    download that did not finish): the app says how much of it there is.
-3. *Download all (.zip)* gives every table in one ZIP file, in the same folders as the
-   recordings, with a reviewed table beside each recording you reviewed (see below). In Chrome
+3. *Download all (.zip)* gives every table, for both Ravens, in one ZIP file, in the same folders as
+   the recordings, with a reviewed table beside each recording you reviewed (see below). In Chrome
    and Edge, recordings added as a folder can instead have their tables written into that folder,
-   next to each recording: *Save tables in the folder*. The browser asks for permission to edit
-   the folder, and the app asks before replacing a table that is already there and differs.
-   Firefox and Safari cannot write to your folders: unzip the ZIP file into the recordings'
-   folder for the same result.
+   next to each recording: *Save tables in the folder*. The browser asks for permission to edit the
+   folder, and the app asks before replacing a table that is already there and differs. Firefox and
+   Safari cannot write to your folders: unzip the ZIP file into the recordings' folder for the same
+   result.
 4. The list and its tables last as long as the page. The browser asks before you close or reload
    it: download the tables first.
 
@@ -65,11 +66,13 @@ the line under it, and the strip at the bottom has a picture of each detection.
   raises the pitch: an upcall at 100–200 Hz is hard to hear at its own pitch.
 - The *Models* tab has a threshold slider. It only changes which detections are shown: below the
   model's operating point (0.5926) it shows weaker events too, down to 0.4.
-- *Reviewed table* (top right) downloads a Raven selection table,
-  `<recording>.reviewed.selections.txt`, of the detections above the threshold, every detection
-  you accepted or rejected, and your marks, with `Score`, `Status` (`accepted`, `rejected` or
-  `unreviewed`), `Source` and `Notes` columns. Its `Tags` column holds each one's label. The ZIP
-  file and *Save tables in the folder* also give it as `<recording>.reviewed.raventable`.
+- *Reviewed table* (top right) downloads a table of the detections above the threshold, every
+  detection you accepted or rejected, and your marks, with `Score`, `Status` (`accepted`,
+  `rejected` or `unreviewed`), `Source` and `Notes` columns. Its `Tags` column holds each one's
+  label. It is `<recording>.reviewed.selections.txt` or `<recording>.reviewed.raventable`, as
+  *Tables for* is set; the ZIP file and *Save tables in the folder* give both.
+- The *Display* tab sets the spectrogram's brightness and contrast (or drag the levels
+  histogram), its colors and its FFT. `L` levels it automatically.
 - The *Call* tab measures the selected box: its peak frequency, its sweep (the median slope of
   its frequency contour, in Hz/s) and how far its peak is above the noise.
 - `?` lists every key, and `⌘K` (`Ctrl+K`) searches every action.

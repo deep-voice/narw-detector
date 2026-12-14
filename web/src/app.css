@@ -233,6 +233,8 @@ input[type="range"] { width: 100%; accent-color: var(--amber); margin: 0; }
 .rfoot { border-top: 1px solid var(--line); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
 .rfoot .row b { color: var(--fg); font-weight: 500; }
 .rfoot .btn { width: 100%; padding: 7px 12px; }
+.lvr span { width: 72px; flex: none; }
+.lvr input { flex: 1; width: auto; accent-color: var(--fg); }
 code { font: 11.5px var(--font-mono); color: var(--fg); background: var(--ink-3); border-radius: 4px; padding: 0 4px; }
 
 /* Before any recording: what the app does, and where to drop recordings. */

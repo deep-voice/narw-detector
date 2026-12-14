@@ -150,7 +150,7 @@ export function commands(): Command[] {
     ...[1, 2, 4, 8].map((v) => ({ name: `Playback speed ${v}×`, run: () => setSpeed(v) })),
     { name: "Toggle the waveform", run: () => setLay({ wave: !app().lay.wave }) },
     { name: "Toggle the spectrum slice", run: () => setLay({ slice: !app().lay.slice }) },
-    { name: "Download the reviewed selection table", run: () => void exportRaven() },
+    { name: "Download the reviewed Raven table", run: () => void exportRaven() },
     { name: "Undo", key: "⌘Z", run: undo },
     { name: "Keyboard shortcuts", key: "?", run: () => ui({ help: true }) },
   ];
