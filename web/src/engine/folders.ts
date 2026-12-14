@@ -2,7 +2,7 @@
 // Chrome and Edge hand the page a handle on a folder the user chose or dropped (the File System
 // Access API), so the tables can be written into it, next to each recording. Firefox and Safari
 // cannot write to the user's folders: there the tables come as a ZIP file of the same layout.
-import { recs, tableName, type Entry, type Rec } from "./recordings";
+import { recs, tablesOf, type Entry, type Rec } from "./recordings";
 
 export const canWriteFolders = typeof window.showDirectoryPicker === "function";
 
@@ -73,16 +73,13 @@ interface Table {
   text: string;
 }
 
-/** Each scanned recording's table, and its reviewed table where there is one, for the recordings
- *  that came with a folder the browser can write into. */
-function tablesOf(reviewed: Map<string, string>): Table[] {
-  return recs().recs.filter((r) => r.state === "done" && r.root).flatMap((r) => {
-    const dirs = tableName(r.path).split("/").slice(1);    // the root folder's own name goes
-    const name = dirs.pop()!;
-    const review = reviewed.get(r.id);
-    return [{ rec: r, dirs, name, text: r.table! },
-            ...(review ? [{ rec: r, dirs, name: name.replace(/\.selections\.txt$/, ".reviewed.selections.txt"), text: review }] : [])];
-  });
+/** The tables of the scanned recordings that came with a folder the browser can write into. */
+function writableTables(reviewed: Map<string, string>): Table[] {
+  return recs().recs.filter((r) => r.state === "done" && r.root).flatMap((r) =>
+    tablesOf(r, reviewed.get(r.id)).map((t) => {
+      const dirs = t.path.split("/").slice(1);    // the root folder's own name goes
+      return { rec: r, name: dirs.pop()!, dirs, text: t.text };
+    }));
 }
 
 /** The text of a file in a folder, or null if there is none. */
@@ -99,7 +96,7 @@ async function readIn(dir: FileSystemDirectoryHandle, name: string) {
  *  folder; a table already there that differs is replaced only if the user agrees. Resolves to
  *  the number of tables now in the folders, or null if the user said no. */
 export async function saveToFolders(reviewed: Map<string, string>) {
-  const tables = tablesOf(reviewed);
+  const tables = writableTables(reviewed);
   for (const root of new Set(tables.map((t) => t.rec.root!))) {
     if ((await root.requestPermission({ mode: "readwrite" })) !== "granted") return null;
   }

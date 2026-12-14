@@ -4,10 +4,11 @@
 // Messages in: {type: "init", base} (the URL of the model folder), then {type: "scan", id, file}.
 // Out: {type: "ready", config} or {type: "failed", message} once the model is loaded or cannot
 // be, and per recording {id, type: "progress", done, total}, then {id, type: "done", events,
-// trace, table, calls, duration} or {id, type: "error", message}. `events` are every merged event
-// at or above the event floor (the viewer's threshold slider goes below tau); `table` is
-// narw-detect's selection table, the events at or above tau; `trace` is the frame probabilities
-// on a regular grid, the highest where windows overlap.
+// trace, table, format, calls, duration} or {id, type: "error", message}. `events` are every
+// merged event at or above the event floor (the viewer's threshold slider goes below tau); `table`
+// is narw-detect's selection table, the events at or above tau; `format` is Raven Workbench's
+// description of the file's audio, for its .raventable; `trace` is the frame probabilities on a
+// regular grid, the highest where windows overlap.
 import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.mjs";
 
 import { detections, scanRecording, selectionTable } from "./pipeline.js";
@@ -53,12 +54,12 @@ async function scan(id, file) {
     trace.add(window++ * config.hop_s, probs);
     return probs;
   };
-  const { events, samples2k } = await scanRecording(file, config, runWindow,
+  const { events, samples2k, format } = await scanRecording(file, config, runWindow,
     (done, total) => postMessage({ id, type: "progress", done, total }),
     (n2k) => { trace = traceOf(n2k); });
   const calls = detections(events, config.tau);
   postMessage({
-    id, type: "done", events, calls: calls.length, table: selectionTable(calls, config),
+    id, type: "done", events, calls: calls.length, table: selectionTable(calls, config), format,
     duration: samples2k / config.sample_rate,
     trace: { dt: trace.dt, values: Array.from(trace.values, (v) => Math.round(v * 1000) / 1000) },
   });

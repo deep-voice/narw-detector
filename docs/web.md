@@ -1,8 +1,8 @@
 # The web app
 
 The web app runs the detector in a web browser, on any operating system, with nothing to install:
-<https://deep-voice.github.io/narw-detector/>. Choose recordings, and it makes one Raven Pro
-selection table per recording, with one selection on each detected upcall. It also shows each
+<https://deep-voice.github.io/narw-detector/>. Choose recordings, and it makes Raven tables for
+each recording, with one selection on each detected upcall. It also shows each
 recording as a spectrogram you can scroll, zoom and play, with the detections on it, so you can
 review them one by one.
 
@@ -30,9 +30,16 @@ jsDelivr CDN.
 4. The list and its tables last as long as the page. The browser asks before you close or reload
    it: download the tables first.
 
-To see the upcalls, open a recording in Raven Pro, then *File > Open Selection Table* and choose
-its `<recording>.selections.txt`. Each selection spans one call in time, with a fixed 50–250 Hz
-band (the detector does not measure frequency) and a `Confidence` column.
+Each recording gets two tables with the same selections. Each selection spans one call in time,
+with a fixed 50–250 Hz band (the detector does not measure frequency) and a `Confidence` column.
+
+- `<recording>.selections.txt` is for Raven Pro: open the recording, then *File > Open Selection
+  Table*.
+- `<recording>.raventable` is for Raven Annotate (Raven Workbench): open it, and it opens the
+  recording with the selections. A web page cannot know where a folder is on your computer, so
+  the table names its recording `~/<folder>/<recording>`. The first time, Raven says the root
+  path was not found: answer *Yes* and choose the folder the recording is in. Raven then saves
+  the table with the real path.
 
 The model reads 2 kHz audio, so a recording at another rate is resampled first, which takes
 time too. The model runs in the browser tab on several processor cores: on an Apple M3 Pro, in
@@ -61,7 +68,8 @@ the line under it, and the strip at the bottom has a picture of each detection.
 - *Reviewed table* (top right) downloads a Raven selection table,
   `<recording>.reviewed.selections.txt`, of the detections above the threshold, every detection
   you accepted or rejected, and your marks, with `Score`, `Status` (`accepted`, `rejected` or
-  `unreviewed`), `Source` and `Notes` columns. Its `Tags` column holds each one's label.
+  `unreviewed`), `Source` and `Notes` columns. Its `Tags` column holds each one's label. The ZIP
+  file and *Save tables in the folder* also give it as `<recording>.reviewed.raventable`.
 - The *Call* tab measures the selected box: its peak frequency, its sweep (the median slope of
   its frequency contour, in Hz/s) and how far its peak is above the noise.
 - `?` lists every key, and `⌘K` (`Ctrl+K`) searches every action.
@@ -75,14 +83,15 @@ They change only the picture: the detector always reads its own spectrogram.
 
 ## How its results compare with narw-detect
 
-The web app runs `narw-detect`'s steps: the same resampling to 2 kHz (scipy's `resample_poly`),
-60 s windows at a 30 s hop, event decoding, merging, threshold (0.5926) and table format.
-`tests/test_web.py` checks this: on WAV, FLAC and AIFF files of eleven encodings and sample
-rates, with a stand-in for the network, the app's 2 kHz signal is within 1e-7 of the package's,
-and its tables are identical. FLAC is decoded by the app's own decoder (`web/src/engine/flac.js`);
-its samples are identical to libFLAC's (through soundfile) on test files of each kind of FLAC
-frame, and on the first 30 minutes of a NOAA recording. The AIFF reader's samples are identical
-to libsndfile's on AIFF and AIFF-C files of seven encodings.
+The web app runs `narw-detect`'s steps: the same resampling to 2 kHz (scipy's `resample_poly`), 60 s
+windows at a 30 s hop, event decoding, merging, threshold (0.5926) and table format.
+`tests/test_web.py` checks this: on WAV, FLAC and AIFF files of eleven encodings and sample rates,
+with a stand-in for the network, the app's 2 kHz signal is within 1e-7 of the package's, its
+selection tables are identical, and its Raven Workbench tables hold the same values. FLAC is decoded
+by the app's own decoder (`web/src/engine/flac.js`); its samples are identical to libFLAC's (through
+soundfile) on test files of each kind of FLAC frame, and on the first 30 minutes of a NOAA
+recording. The AIFF reader's samples are identical to libsndfile's on AIFF and AIFF-C files of seven
+encodings.
 
 The network runs as an ONNX model (`narw-onnx`). Run by ONNX Runtime in Python, its frame
 probabilities are within 1e-5 of PyTorch's on the demo recording. In the browser, ONNX Runtime's
@@ -126,7 +135,7 @@ A [React](https://react.dev/) app in TypeScript, built by Vite. The parts:
 
 - `web/src/engine/`: the work, in two Web Workers, off the page's main thread.
   - `detector.worker.js`: loads the model and scans one recording at a time.
-  - `pipeline.js`: reading WAV and AIFF files, resampling, the scan, decoding and the table.
+  - `pipeline.js`: reading WAV and AIFF files, resampling, the scan, decoding and the tables.
     Each part follows its Python counterpart in `src/narw_detector/`: change them together.
   - `flac.js`: FLAC decoding, frame by frame (RFC 9639). A browser's own decoder reads a whole
     file into memory at once, and Chromium's refuses sample rates below 3 kHz.

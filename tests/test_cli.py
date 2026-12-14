@@ -1,4 +1,5 @@
 """The command-line tools: each runs as a module, and end to end on tiny synthetic data."""
+import json
 import subprocess
 import sys
 
@@ -9,6 +10,7 @@ import torch
 from conftest import recording, write_wav
 from narw_detector import detect, threshold, train
 from narw_detector.model import DualStreamSed
+from narw_detector.raven import BEGIN
 from narw_detector.spectrogram import RenderSpec
 from narw_detector.weights import load_model, read_config, save_model
 
@@ -35,7 +37,7 @@ def test_model_folder_round_trips_and_checks_its_checksum(model_dir):
         load_model(model_dir)
 
 
-def test_detect_writes_csv_and_one_raven_table_per_recording(tmp_path, model_dir):
+def test_detect_writes_csv_and_two_raven_tables_per_recording(tmp_path, model_dir):
     write_wav(tmp_path / "in" / "a.wav", recording(75, [20.0]))
     write_wav(tmp_path / "in" / "sub" / "b.wav", recording(65, [5.0], sr=48_000), 48_000)
     # main() returns None: a console script exits with main()'s return value as its status
@@ -44,11 +46,19 @@ def test_detect_writes_csv_and_one_raven_table_per_recording(tmp_path, model_dir
     out = pd.read_csv(tmp_path / "out" / "detections.csv")
     assert list(out.columns) == ["file", "start_s", "end_s", "confidence"]
     assert (out.confidence >= 0.5).all()
-    for stem in ("a", "b"):
+    for stem, wav, sr in (("a", "a.wav", 2000), ("b", "sub/b.wav", 48_000)):
         t = pd.read_csv(tmp_path / "out" / f"{stem}.selections.txt", sep="\t")
         assert list(t.columns) == ["Selection", "View", "Channel", "Begin Time (s)",
                                    "End Time (s)", "Low Freq (Hz)", "High Freq (Hz)",
                                    "Confidence"]
+        w = json.loads((tmp_path / "out" / f"{stem}.raventable").read_text())
+        path = (tmp_path / "in" / wav).resolve().as_posix()
+        assert w["signal"]["fileList"][0]["filePath"]["path"] == path
+        assert w["signal"]["signalFormat"]["sampleRate"] == sr
+        assert [e["minTime"] for e in w["eventList"]] == [round(s * 1e9) for s in t[BEGIN]]
+        assert [e["annotationMap"] for e in w["eventList"]] == [
+            {"Confidence": str(c)} for c in t.Confidence]
+        assert all(e["fileList"] == [path] for e in w["eventList"])
 
 
 def _dataset(root, calls_by_file):

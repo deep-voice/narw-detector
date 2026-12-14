@@ -1,5 +1,6 @@
 // The recordings on the page, and the detector working through them one at a time in its worker.
 import { create } from "zustand";
+import { workbenchTable } from "./pipeline.js";
 import { zipBlob } from "./zip.js";
 
 export interface Config {
@@ -32,6 +33,8 @@ export interface Rec extends Entry {
   trace?: { dt: number; values: number[] };
   /** narw-detect's selection table. */
   table?: string;
+  /** Raven Workbench's description of the file's audio, for its .raventable. */
+  format?: object;
   calls?: number;
   duration?: number;
   finished?: string;
@@ -60,6 +63,20 @@ export const recById = (id: string) => recs().recs.find((r) => r.id === id);
 export const fileKey = (r: Rec) => `${r.file.name}|${r.file.size}|${r.file.lastModified}`;
 /** "deployment/a.wav" -> "deployment/a.selections.txt", as narw-detect names its tables. */
 export const tableName = (path: string) => path.replace(/\.[^./]*$/, "") + ".selections.txt";
+
+/** A scanned recording's tables, by their paths beside the recording's: narw-detect's selection
+ *  table and Raven Workbench table, and the reviewed pair when it has a review. A page cannot
+ *  know where a folder is on the computer, so the .raventable names the recording "~/" + its
+ *  path; Raven Annotate, not finding it there, asks for the recording's folder once and saves
+ *  the table with the real path. */
+export function tablesOf(r: Rec, review?: string) {
+  const stem = r.path.replace(/\.[^./]*$/, "");
+  const kinds: [string, string][] = [["", r.table!], ...(review ? [[".reviewed", review] as [string, string]] : [])];
+  return kinds.flatMap(([kind, text]) => [
+    { path: `${stem}${kind}.selections.txt`, text },
+    { path: `${stem}${kind}.raventable`, text: workbenchTable(text, `~/${r.path}`, r.format) },
+  ]);
+}
 
 function update(id: string, patch: Partial<Rec>) {
   set((s) => ({ recs: s.recs.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
@@ -93,7 +110,7 @@ worker.onmessage = ({ data }) => {
   if (data.type === "done") {
     update(data.id, {
       state: "done", progress: 1, events: data.events, trace: data.trace, table: data.table,
-      calls: data.calls, duration: data.duration, finished: new Date().toISOString(),
+      format: data.format, calls: data.calls, duration: data.duration, finished: new Date().toISOString(),
     });
   } else {
     update(data.id, { state: "failed", error: data.message });
@@ -139,18 +156,17 @@ export function download(name: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 
-/** Every finished recording's table in one ZIP file, in the folders of the recordings, with the
- *  reviewed table (by recording id) beside it where there is one. */
+/** Every finished recording's tables (tablesOf, with the reviews by recording id) in one ZIP
+ *  file, in the folders of the recordings. A recording added twice gets "a (2).selections.txt". */
 export function downloadAll(reviewed: Map<string, string>) {
   const seen = new Map<string, number>();
   const files = recs().recs.filter((r) => r.state === "done").flatMap((r) => {
-    let name = tableName(r.path);
-    const n = (seen.get(name) ?? 0) + 1;
-    seen.set(name, n);
-    if (n > 1) name = name.replace(/\.selections\.txt$/, ` (${n}).selections.txt`);
-    const review = reviewed.get(r.id);
-    return [{ name, text: r.table! },
-            ...(review ? [{ name: name.replace(/\.selections\.txt$/, ".reviewed.selections.txt"), text: review }] : [])];
+    const n = (seen.get(r.path) ?? 0) + 1;
+    seen.set(r.path, n);
+    return tablesOf(r, reviewed.get(r.id)).map((t) => ({
+      name: n > 1 ? t.path.replace(/(\.reviewed)?\.(selections\.txt|raventable)$/, ` (${n})$&`) : t.path,
+      text: t.text,
+    }));
   });
   download("narw_upcall_tables.zip", zipBlob(files));
 }

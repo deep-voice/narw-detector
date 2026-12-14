@@ -8,6 +8,7 @@
 //   windowStarts, scanRecording   scan.py: 60 s windows at a 30 s hop, the last one zero-padded
 //   windowEvents, merge           events.py: runs of frames above the floor, merged across windows
 //   selectionTable                raven.py write_selection_table, character for character
+//   workbenchFormat, workbenchTable  raven.py workbench_format, workbench_table, value for value
 //
 // A recording is read in 30 s blocks of 2 kHz output, so memory stays small however long it is.
 
@@ -149,19 +150,28 @@ async function readFrames(blob, header, read, lo, hi) {
   return out;
 }
 
-/** A WAV, FLAC or AIFF file's reader: {sampleRate, frames, read(lo, hi)}, where read resolves to
- *  the first channel's frames [lo, hi) as float32 values in a Float64Array. */
+/** A WAV, FLAC or AIFF file's reader: {sampleRate, frames, format, read(lo, hi)}, where format
+ *  is {type: "WAV" | "FLAC" | "AIFF", encoding: "int" | "uint" | "float", bits, channels} and read
+ *  resolves to the first channel's frames [lo, hi) as float32 values in a Float64Array. */
 export async function openAudio(blob) {
   const head = await bytesOf(blob, 0, 12);
   const magic = head.byteLength === 12 ? fourcc(head, 0) + fourcc(head, 8) : "";
-  if (magic.startsWith("fLaC")) return openFlac(blob);
+  if (magic.startsWith("fLaC")) {
+    const flac = await openFlac(blob);
+    // libsndfile reads 12-bit FLAC as 16-bit and 20-bit as 24-bit.
+    flac.format = { type: "FLAC", encoding: "int", bits: Math.ceil(flac.depth / 8) * 8,
+                    channels: flac.channels };
+    return flac;
+  }
   const wav = magic === "RIFFWAVE";
   if (!wav && magic !== "FORMAIFF" && magic !== "FORMAIFC") {
     throw new Error("not a WAV, FLAC or AIFF file");
   }
   const header = wav ? await readWavHeader(blob) : await readAiffHeader(blob);
   const read = channelReader(header);
+  const { encoding, bits, channels } = header;
   return { sampleRate: header.sampleRate, frames: header.frames,
+           format: { type: wav ? "WAV" : "AIFF", encoding, bits, channels },
            read: (lo, hi) => readFrames(blob, header, read, lo, hi) };
 }
 
@@ -341,7 +351,8 @@ export async function scanRecording(blob, cfg, runWindow, onProgress = () => {},
     prev = next;
     onProgress(w + 1, starts.length);
   }
-  return { events: merge(events), sampleRate: source.audio.sampleRate, samples2k: source.length };
+  return { events: merge(events), sampleRate: source.audio.sampleRate, samples2k: source.length,
+           format: workbenchFormat(source.audio) };
 }
 
 /** scan.detections: the merged events whose confidence reaches tau. */
@@ -379,4 +390,49 @@ export function selectionTable(calls, cfg) {
     pyRepr(cfg.low_hz), pyRepr(cfg.high_hz), pyRepr(pyRound(c, 4)),
   ].join("\t"));
   return [TABLE_COLUMNS.join("\t"), ...rows].join("\n") + "\n";
+}
+
+// ---------------------------------------------------------------- Raven Workbench tables
+
+const EPOCH = "1970-01-01T00:00:00Z";
+const WORKBENCH_TYPES = { WAV: "Microsoft WAV format (little endian).", FLAC: "FLAC lossless file format",
+                          AIFF: "Apple/SGI AIFF format (big endian)." };
+
+const duration = (frames, rate) => ({ seconds: Math.floor(frames / rate),
+                                      nanos: Math.floor((frames % rate) * 1e9 / rate + 0.5) });
+const ns = (seconds) => Math.floor(Number(seconds) * 1e9 + 0.5);
+
+/** raven.workbench_format: Raven Workbench's description of an opened file's audio. */
+export function workbenchFormat({ sampleRate, frames, format: f }) {
+  const encoding = f.encoding === "float" ? `${f.bits} bit float data`
+    : f.encoding === "uint" ? "Unsigned 8 bit data (WAV and RAW only)" : `Signed ${f.bits} bit data`;
+  return { sampleLength: frames, numChannels: f.channels, type: WORKBENCH_TYPES[f.type], encoding,
+           sampleRate, sampleSizeInBits: f.bits, duration: duration(frames, sampleRate), scaleFactor: 1 };
+}
+
+/** raven.workbench_table: a selection table's text -> the same selections as a Raven Workbench
+ *  event table (.raventable, JSON text) over the one recording at path, whose audio Raven
+ *  describes as format (workbenchFormat). The columns after High Freq (Hz) become each event's
+ *  annotations, their text unchanged. */
+export function workbenchTable(selections, path, format) {
+  const [head, ...rows] = selections.replace(/\n$/, "").split("\n").map((line) => line.split("\t"));
+  const n = format.sampleLength;
+  const whole = duration(n, format.sampleRate);
+  const zone = { zoneId: "Z" };
+  const signal = {
+    padGaps: false, targetRate: 0, fileOrder: "TIMESTAMP", signalFormat: format,
+    fileList: [{ filePath: { path }, fileFormat: format, startTime: EPOCH, zoneId: zone, durationRaw: whole,
+                 durationExpected: whole, samplesRaw: n }],
+    rootPath: { path: path.slice(0, path.lastIndexOf("/")) },
+    durationComposite: whole, durationRaw: whole, extentRaw: { start: 0, end: n },
+    extentComposite: { start: 0, end: n }, referenceTime: EPOCH, zoneId: zone,
+  };
+  const notes = head.slice(7);
+  const eventList = rows.map((r) => ({
+    id: Number(r[0]), channel: Number(r[2]), groupId: 0, minTime: ns(r[3]), maxTime: ns(r[4]),
+    minFreq: Number(r[5]), maxFreq: Number(r[6]), reference: EPOCH, fileList: [path],
+    annotationMap: Object.fromEntries(notes.map((c, i) => [c, r[7 + i]])),
+  }));
+  return JSON.stringify({ TABLE_VERSION: "v3", eventList, signal, displayedColumnIds: null,
+                          annotationColumnConfigs: [], measurementColumnConfigs: null }, null, 2) + "\n";
 }

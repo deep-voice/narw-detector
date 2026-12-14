@@ -153,12 +153,15 @@ the model on it.
   recording in Raven, then *File > Open Selection Table*. Each selection spans the call in time.
   The detector does not measure frequency, so every selection gets a fixed 50–250 Hz band. A
   `Confidence` column holds each detection's confidence.
+- `detections/<recording>.raventable`: the same selections for Raven Annotate (Raven Workbench).
+  Opening it opens the recording with them. If the recording has moved, Raven asks for its
+  folder.
 
 ### In your web browser, without installing anything
 
 The [web app](https://deep-voice.github.io/narw-detector/) runs the detector in the browser, on
 any operating system. Drop WAV, FLAC or AIFF recordings on the page, and it makes the same Raven
-Pro selection table as `narw-detect` for each one. It also shows each recording as a spectrogram,
+tables as `narw-detect` for each one. It also shows each recording as a spectrogram,
 with the detections on it, for you to listen to and review. The recordings are not uploaded:
 everything runs on your computer. See [docs/web.md](docs/web.md).
 

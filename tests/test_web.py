@@ -1,15 +1,16 @@
 """The web app's pipeline (web/src/engine/pipeline.js), run in Node, against the package's own.
 
 Each WAV, FLAC or AIFF file is read, resampled to 2 kHz, scanned, decoded and written as a
-selection table by both. The network is replaced on both sides by the same stand-in (see
-web/tests/check_pipeline.mjs), so everything but the model is compared; tests/test_onnxmodel.py
-covers the model."""
+selection table and a Raven Workbench table by both. The network is replaced on both sides by the
+same stand-in (see web/tests/check_pipeline.mjs), so everything but the model is compared;
+tests/test_onnxmodel.py covers the model."""
 import json
 import shutil
 import subprocess
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 import soundfile as sf
 
@@ -17,7 +18,7 @@ from conftest import recording
 from narw_detector.audio import SAMPLE_RATE, read_2k, window
 from narw_detector.events import merge, window_events
 from narw_detector.onnxmodel import runtime_config
-from narw_detector.raven import write_selection_table
+from narw_detector.raven import workbench_format, workbench_table, write_selection_table
 from narw_detector.scan import WINDOW_S, detections, window_starts
 from narw_detector.spectrogram import RenderSpec
 
@@ -80,6 +81,9 @@ def test_web_pipeline_matches_the_package(tmp_path, name, sr, subtype, channels,
     want = python_table(wav, tmp_path / "py.txt")
     assert len(want.splitlines()) > 1, "the stand-in should detect the calls"
     assert (tmp_path / "js" / "table.txt").read_text() == want
+    table = pd.read_csv(tmp_path / "py.txt", sep="\t", dtype=str, keep_default_na=False)
+    workbench = workbench_table(table, f"~/{name}", workbench_format(sf.info(str(wav))))
+    assert json.loads((tmp_path / "js" / "table.raventable").read_text()) == workbench
 
 
 def flac_test_signal(sr: int) -> np.ndarray:

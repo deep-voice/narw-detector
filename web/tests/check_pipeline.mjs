@@ -3,14 +3,16 @@
 //
 //     node web/tests/check_pipeline.mjs narw_upcall.json RECORDING.wav OUT_DIR
 //
-// Writes OUT_DIR/signal_2k.f32 (the recording at 2 kHz, raw float32) and OUT_DIR/table.txt (the
-// selection table). The table comes from a stand-in model that tests/test_web.py computes too:
+// Writes OUT_DIR/signal_2k.f32 (the recording at 2 kHz, raw float32), OUT_DIR/table.txt (the
+// selection table) and OUT_DIR/table.raventable (the same as a Raven Workbench table, naming the
+// recording "~/" + its file name). The table comes from a stand-in model that tests/test_web.py computes too:
 // frame k's probability is min(1, 10 * the largest |sample| among window samples
 // [259 k, 259 k + 259)), in float32.
 import { mkdirSync, openAsBlob, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 
-import { detections, scanRecording, selectionTable, Source2k } from "../src/engine/pipeline.js";
+import { basename, join } from "node:path";
+
+import { detections, scanRecording, selectionTable, Source2k, workbenchTable } from "../src/engine/pipeline.js";
 
 const FRAME_SPAN = 259;
 
@@ -35,5 +37,7 @@ async function standIn(win) {
   }
   return probs;
 }
-const { events } = await scanRecording(blob, cfg, standIn);
-writeFileSync(join(outDir, "table.txt"), selectionTable(detections(events, cfg.tau), cfg));
+const { events, format } = await scanRecording(blob, cfg, standIn);
+const table = selectionTable(detections(events, cfg.tau), cfg);
+writeFileSync(join(outDir, "table.txt"), table);
+writeFileSync(join(outDir, "table.raventable"), workbenchTable(table, `~/${basename(wavPath)}`, format));

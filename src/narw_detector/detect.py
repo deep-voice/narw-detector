@@ -4,8 +4,9 @@
 
 RECORDINGS are audio files or folders (searched recursively for .wav / .flac / .aif / .aiff), at
 any sample rate; each is resampled to 2 kHz. Writes OUT_DIR/detections.csv (file, start_s, end_s,
-confidence: one row per detected call) and one Raven Pro selection table per recording,
-OUT_DIR/<recording stem>.selections.txt. A detection is a merged event whose confidence (its peak
+confidence: one row per detected call) and, per recording, a Raven Pro selection table,
+OUT_DIR/<recording stem>.selections.txt, and the same selections as a Raven Workbench table,
+OUT_DIR/<recording stem>.raventable. A detection is a merged event whose confidence (its peak
 frame probability) is at least the model's operating point tau, from MODEL_DIR/config.json.
 """
 from __future__ import annotations
@@ -18,7 +19,7 @@ from tqdm import tqdm
 
 from narw_detector.annotations import AUDIO_SUFFIXES
 from narw_detector.audio import read_2k
-from narw_detector.raven import write_selection_table
+from narw_detector.raven import write_selection_table, write_workbench_table
 from narw_detector.scan import detections, scan_events
 from narw_detector.weights import load_model, pick_device
 
@@ -63,7 +64,9 @@ def main(argv: list[str] | None = None) -> None:
     rows = []
     for f in tqdm(files, unit="file", mininterval=30, ascii=True):
         dets = detections(scan_events(net, read_2k(f), spec, device), tau)
-        write_selection_table(a.out / f"{f.stem}.selections.txt", dets)
+        table = a.out / f"{f.stem}.selections.txt"
+        write_selection_table(table, dets)
+        write_workbench_table(a.out / f"{f.stem}.raventable", table, f)
         rows += [(str(f), t0, t1, c) for t0, t1, c in dets]
     out = pd.DataFrame(rows, columns=["file", "start_s", "end_s", "confidence"]).round(4)
     out.to_csv(a.out / "detections.csv", index=False)
