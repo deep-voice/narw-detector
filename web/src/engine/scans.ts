@@ -1,6 +1,7 @@
-// Scan results kept in this browser (IndexedDB), by model and recording (recordings.fileKey): a
-// recording added again, after a reload or with the rest of its folder, is not downloaded or
-// scanned again. A whole NOAA folder takes hours; a reload must not lose them.
+// What this browser keeps (IndexedDB): scan results by model and recording (recordings.fileKey),
+// so a recording added again is not downloaded or scanned again, and the list itself (Session),
+// so a reload puts it back. A whole NOAA folder takes hours; a reload must not lose them.
+import type { ArchiveFile } from "./noaa";
 import type { Event } from "./recordings";
 
 /** What a scan found: the fields a finished Rec holds (recordings.ts). */
@@ -18,13 +19,27 @@ export interface Scan {
 /** As stored: the trace's values in thousandths (they are rounded to them), two bytes each. */
 type Stored = Omit<Scan, "trace"> & { trace: { dt: number; milli: Uint16Array } };
 
+/** The recordings in the list, in order, and where the work stands. */
+export interface Session {
+  /** One from NOAA's archive, or one from a folder (an index in `roots`) by its path. */
+  recs: ({ archived: ArchiveFile; chunk: number } | { root: number; path: string })[];
+  roots: FileSystemDirectoryHandle[];
+  /** The chunk under review. */
+  chunk: number;
+  /** The recording open in the viewer, by key. */
+  open?: string;
+}
+
 const STORE = "scans";
+const SESSION = "session";
 let db: Promise<IDBDatabase> | null = null;
 
 function open() {
   db ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open("narw", 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    const req = indexedDB.open("narw", 2);
+    req.onupgradeneeded = () => {
+      for (const name of [STORE, SESSION]) if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name);
+    };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
@@ -54,6 +69,19 @@ export async function savedScans(model: string, files: string[]) {
   }
   await done(tx);
   return found;
+}
+
+export async function saveSession(session: Session) {
+  const tx = (await open()).transaction(SESSION, "readwrite");
+  tx.objectStore(SESSION).put(session, "list");
+  return done(tx);
+}
+
+export async function loadSession() {
+  const tx = (await open()).transaction(SESSION);
+  const req = tx.objectStore(SESSION).get("list");
+  await done(tx);
+  return req.result as Session | undefined;
 }
 
 function done(tx: IDBTransaction) {

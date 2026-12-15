@@ -4,6 +4,7 @@ import { pickFiles, saveTables } from "../actions";
 import { fmtTime } from "../lib/geometry";
 import { reviewedTables } from "../engine/api";
 import { downloadAll, downloadTable, remove, reviewChunk, setRaven, tableName, useRecs, type Rec } from "../engine/recordings";
+import { unlock } from "../engine/session";
 import { flushReview, openRec, ui, useApp } from "../store";
 
 /** 405 MB, 1.2 GB. */
@@ -105,6 +106,19 @@ function ChunkHead({ c, s, current }: { c: number; s: ChunkStats; current: numbe
   );
 }
 
+/** Folders whose recordings were in the list before a reload: the browser asks to read them again. */
+function LockedFolders() {
+  const locked = useRecs((s) => s.locked);
+  return locked.map((l, i) => (
+    <div className="rlock" key={l.root.name + i}>
+      <span><b className="num">{l.paths.length}</b> recording{l.paths.length === 1 ? "" : "s"} in <bdi>{l.root.name}</bdi></span>
+      <button className="btn" onClick={() => void unlock(i)} title="The browser asks again before the page may read this folder">
+        Open again
+      </button>
+    </div>
+  ));
+}
+
 export function Recordings() {
   const recs = useRecs((s) => s.recs);
   const current = useRecs((s) => s.chunk);
@@ -128,6 +142,7 @@ export function Recordings() {
       </div>
       <ModelStatus />
       <div className="rlist" ref={list}>
+        <LockedFolders />
         {recs.map((r, i) => (r.chunk !== undefined && r.chunk !== recs[i - 1]?.chunk ? [
           <ChunkHead key={`chunk${r.chunk}`} c={r.chunk} s={stats.get(r.chunk)!} current={current} />,
           <Row key={r.id} rec={r} open={r.id === openId} />,

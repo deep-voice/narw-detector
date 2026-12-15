@@ -25,7 +25,12 @@ async function isolate() {
 }
 
 // The store reads the preferences as it is created, so they are in before the app is imported.
+// The list comes back as it was before a reload (engine/session.ts), and the recording that was open.
 void isolate().then(loadPrefs).then(async () => {
   const { App } = await import("./App");
+  const { restoreSession } = await import("./engine/session");
+  const restored = await restoreSession().catch(() => undefined);
   createRoot(document.getElementById("root")!).render(<App />);
+  await restored?.scans;
+  if (restored?.open) void (await import("./store")).openRec(restored.open);
 });

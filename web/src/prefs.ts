@@ -12,7 +12,8 @@ export interface Prefs {
   window: SpecParams["window"];
   pad: number;
   cmap: string;
-  speed: number;
+  /** Playback speed. (Saved as `speed` when it was 4 by default; that one is not read.) */
+  playSpeed: number;
   /** Playback loudness, in dB above where each recording is put (player.ts). */
   louderDb: number;
   /** Where each recently opened recording was left, oldest first. */
@@ -21,7 +22,7 @@ export interface Prefs {
 
 const VIEWS_KEPT = 50;
 const defaults: Prefs = {
-  nfft: 512, overlap: 0.875, window: "hann", pad: 2, cmap: "magma", speed: 4, louderDb: 0, views: {},
+  nfft: 512, overlap: 0.875, window: "hann", pad: 2, cmap: "magma", playSpeed: 2, louderDb: 0, views: {},
 };
 
 export const prefs: Prefs = { ...defaults };

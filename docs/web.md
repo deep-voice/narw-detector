@@ -25,15 +25,12 @@ jsDelivr CDN.
    scanned comes (a 4-hour 64 kHz FLAC is about 450 MB). Removing a recording stops its download.
 
    A folder can be hundreds of gigabytes, so recordings from the archive go through in chunks of
-   up to 2 GB. The chunk under review keeps its audio, so its recordings open at once, and the
-   next chunk is scanned ahead while you review; later chunks wait. *Next chunk* (below the list),
-   or opening a recording in a later chunk, deletes the audio of the chunks before it and moves
-   on. Their tables and your verdicts are kept, and a recording whose audio was deleted is
-   downloaded again if you open it. At most two chunks' audio, 4 GB, is in the browser at once.
-
-   Every scan is saved in the browser, by recording and model. If the page is closed, add the
-   same recordings or folder again: the scanned ones come back as they were, without a download,
-   and scanning goes on from the first chunk with recordings left.
+   up to 2 GB. The chunk under review keeps its audio on disk (in the browser's storage for the
+   page), so its recordings open at once, and the next chunk is scanned ahead while you review;
+   later chunks wait. *Next chunk* (below the list), or opening a recording in a later chunk,
+   deletes the audio of the chunks before it and moves on. Their tables and your verdicts are
+   kept, and a recording whose audio was deleted is downloaded again if you open it. At most two
+   chunks, 4 GB, are on disk at once.
 2. The recordings are listed on the left and processed one at a time. Each one shows its
    progress, then its number of upcalls and a download button for its table. *Tables for* (below
    the list) chooses which Raven that button makes the table for. A file that cannot
@@ -46,8 +43,13 @@ jsDelivr CDN.
    folder, and the app asks before replacing a table that is already there and differs. Firefox and
    Safari cannot write to your folders: unzip the ZIP file into the recordings' folder for the same
    result.
-4. The list and its tables last as long as the page. The browser asks before you close or reload
-   it: download the tables first.
+4. Reloading or closing the page loses nothing: the list comes back as it was, with the
+   recording that was open, the chunk under review and the audio already on disk. Every scan and
+   every verdict is saved in the browser, by recording (and scans by model too). Recordings from
+   a folder come back too; Chrome may first ask, with *Open again*, to read the folder. Files
+   added one by one cannot be reopened by the page: add them again, and their scans and verdicts
+   come back; the browser asks before you close or reload the page while there are any.
+   Clearing the site's data deletes all of it.
 
 Each recording gets two tables with the same selections. Each selection spans one call in time,
 with a fixed 50–250 Hz band (the detector does not measure frequency) and a `Confidence` column.
@@ -80,7 +82,7 @@ the line under it, and the strip at the bottom has a picture of each detection.
 - `A` accepts the selected detection and `X` rejects it; either moves on to the next. `1`–`8`
   label it. Drag on the spectrogram to mark a call the model missed, or double-click a call to
   box it from its energy.
-- `Space` plays the selection, or from the cursor. Playback is 4 times faster by default, which
+- `Space` plays the selection, or from the cursor. Playback is twice as fast by default, which
   raises the pitch: an upcall at 100–200 Hz is hard to hear at its own pitch. Its volume is set
   from each recording's own level, since recorders differ by 25 dB and more; the slider beside
   the clock makes it louder or quieter.

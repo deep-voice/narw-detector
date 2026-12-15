@@ -14,7 +14,7 @@ import {
   type Run,
   type Source,
 } from "./engine/api";
-import { recById, recs, useRecs } from "./engine/recordings";
+import { recById, recs, rememberOpen, useRecs } from "./engine/recordings";
 import type { SpecMeta, SpecParams } from "./lib/geometry";
 import { prefs, rememberView, savePrefs } from "./prefs";
 import { view } from "./stage/view";
@@ -98,7 +98,7 @@ export const useApp = create<AppState>(() => ({
   sel: null,
   tab: "view",
   filter: "all",
-  speed: prefs.speed,
+  speed: prefs.playSpeed,
   louderDb: prefs.louderDb,
   solo: false,
   playing: false,
@@ -259,6 +259,7 @@ export async function openRec(id: string) {
       view.setFreq(was[2], was[3], true);
     }
     rememberView(source.url, was ?? viewRange());
+    rememberOpen(id);
     set({
       source, meta: null, levels: null, runs: [], ann: { reviews: {}, marks: [] }, undo: [], sel: null,
       job: null, failed: {},
@@ -303,7 +304,7 @@ export function setDisp(patch: Partial<AppState["disp"]>) {
 }
 export const setLay = (patch: Partial<AppState["lay"]>) => set((s) => ({ lay: { ...s.lay, ...patch } }));
 export function setPlayback(patch: Partial<Pick<AppState, "speed" | "louderDb" | "solo">>) {
-  savePrefs({ speed: patch.speed ?? app().speed, louderDb: patch.louderDb ?? app().louderDb });
+  savePrefs({ playSpeed: patch.speed ?? app().speed, louderDb: patch.louderDb ?? app().louderDb });
   set(patch);
 }
 

@@ -112,7 +112,7 @@ function useDrop() {
 
 export function App() {
   const clock = useRef<HTMLElement>(null);
-  const any = useRecs((s) => s.recs.length > 0);
+  const any = useRecs((s) => s.recs.length > 0 || s.locked.length > 0);
   const dragging = useDrop();
   useEffect(() => {
     window.addEventListener("keydown", onKey);

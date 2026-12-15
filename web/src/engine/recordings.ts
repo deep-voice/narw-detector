@@ -1,9 +1,11 @@
 // The recordings on the page, and the detector working through them one at a time in its worker.
 import { create } from "zustand";
 import { RECORDING } from "../lib/formats";
-import { ARCHIVE_URL, CHUNK_BYTES, chunksOf, download as fetchArchived, type ArchiveFile } from "./noaa";
+import {
+  ARCHIVE_URL, CHUNK_BYTES, chunksOf, download as fetchArchived, forget, keep, kept, keepOnly, keptName, type ArchiveFile,
+} from "./noaa";
 import { workbenchTable } from "./pipeline.js";
-import { savedScans, saveScan } from "./scans";
+import { saveSession, savedScans, saveScan, type Session } from "./scans";
 import { zipBlob } from "./zip.js";
 
 export interface Config {
@@ -65,6 +67,14 @@ interface RecsState {
   raven: Raven;
   /** The chunk of NOAA's archive under review. */
   chunk: number;
+  /** Folders whose recordings were in the list before a reload, which the browser must be
+   *  allowed to read again (session.ts). */
+  locked: Locked[];
+}
+
+export interface Locked {
+  root: FileSystemDirectoryHandle;
+  paths: string[];
 }
 
 /** Raven Pro reads selection tables (.selections.txt), Raven Annotate its own .raventable. */
@@ -72,7 +82,7 @@ export type Raven = "pro" | "annotate";
 const EXT: Record<Raven, string> = { pro: ".selections.txt", annotate: ".raventable" };
 
 export const useRecs = create<RecsState>(() => ({
-  recs: [], model: "loading", modelError: "", config: null, skipped: 0, chunk: 1,
+  recs: [], model: "loading", modelError: "", config: null, skipped: 0, chunk: 1, locked: [],
   raven: localStorage.getItem("narw-raven") === "annotate" ? "annotate" : "pro",
 }));
 export const recs = useRecs.getState;
@@ -165,7 +175,7 @@ async function downloadThenScan(id: string, archived: ArchiveFile) {
   update(id, { state: "downloading", progress: 0 });
   stopDownload = new AbortController();
   try {
-    const file = await fetchArchived(archived, (progress) => update(id, { progress }), stopDownload.signal);
+    const file = (await kept(archived)) ?? (await keep(archived, (progress) => update(id, { progress }), stopDownload.signal));
     update(id, { file });
     scan(id, file);
   } catch (e) {
@@ -202,25 +212,29 @@ worker.onmessage = ({ data }) => {
  *  Opening it later downloads it again (fileOf). */
 function letGo(id: string) {
   const r = recById(id);
-  if (r?.chunk !== undefined && r.chunk < recs().chunk) update(id, { file: undefined });
+  if (r?.chunk === undefined || r.chunk >= recs().chunk) return;
+  update(id, { file: undefined });
+  void forget(r.archived!);
 }
 
-/** Makes chunk `c` the one under review: the chunks before it let their audio go (their tables
+/** Makes chunk `c` the one under review: the chunks before it delete their audio (their tables
  *  and reviews stay), and the one after it is scanned ahead. */
 export function reviewChunk(c: number) {
-  set((s) => ({
-    chunk: c,
-    recs: s.recs.map((r) => (r.chunk !== undefined && r.chunk < c && r.file ? { ...r, file: undefined } : r)),
-  }));
+  // The one being scanned keeps its file until it is done (letGo).
+  const gone = recs().recs.filter((r) => r.chunk !== undefined && r.chunk < c && r.file && r.id !== running);
+  const ids = new Set(gone.map((r) => r.id));
+  set((s) => ({ chunk: c, recs: s.recs.map((r) => (ids.has(r.id) ? { ...r, file: undefined } : r)) }));
+  for (const r of gone) void forget(r.archived!);
   next();
 }
 
 /** The chunks' numbers so far, for the next add. */
 let chunks = 0;
 
-/** Finds what was scanned of these recordings before (scans.ts), then goes on from the first
- *  chunk with something left to scan: it is scanned ahead, and the one before it is under review. */
-async function restore(fresh: Rec[]) {
+/** Finds what was scanned of these recordings before (scans.ts). Added recordings then go on from
+ *  the first chunk with something left to scan: it is scanned ahead, and the one before it is
+ *  under review. A list put back after a reload stays at the chunk it was at. */
+async function restore(fresh: Rec[], moveOn = true) {
   restoring++;
   try {
     const model = await modelReady();
@@ -238,7 +252,7 @@ async function restore(fresh: Rec[]) {
   }
   const left = recs().recs.filter((r) => r.chunk !== undefined && r.state !== "done" && r.state !== "failed");
   const firstLeft = Math.min(...left.map((r) => r.chunk!));
-  if (left.length && firstLeft - 1 > recs().chunk) reviewChunk(firstLeft - 1);
+  if (moveOn && left.length && firstLeft - 1 > recs().chunk) reviewChunk(firstLeft - 1);
   else next();
 }
 
@@ -252,9 +266,10 @@ function modelReady() {
 
 let counter = 0;
 
-// Closing or reloading the page loses the scans and their tables (reviews are kept): ask first.
+// Closing or reloading the page puts the list back (session.ts), but for recordings given one by
+// one rather than from a folder or NOAA's archive: ask first if there are any.
 addEventListener("beforeunload", (e) => {
-  if (recs().recs.some((r) => r.state !== "failed")) e.preventDefault();
+  if (recs().recs.some((r) => !r.archived && !r.root)) e.preventDefault();
 });
 
 /** Adds recordings (WAV, FLAC or AIFF) to the queue; other audio files are counted as skipped. */
@@ -304,8 +319,9 @@ export function fileOf(id: string): Promise<File> {
 
 /** A scanned recording's audio, downloaded again; kept if its chunk's audio still is. */
 async function downloadAgain(r: Rec) {
-  const file = await fetchArchived(r.archived!, () => {});
-  if (r.chunk! >= recs().chunk) update(r.id, { file });
+  if (r.chunk! < recs().chunk) return fetchArchived(r.archived!, () => {});
+  const file = (await kept(r.archived!)) ?? (await keep(r.archived!, () => {}));
+  update(r.id, { file });
   return file;
 }
 
@@ -318,9 +334,69 @@ export function scanFirst(id: string) {
 }
 
 export function remove(id: string) {
-  if (running === id && recById(id)?.state !== "downloading") return;
-  set((s) => ({ recs: s.recs.filter((r) => r.id !== id) }));
+  const r = recById(id);
+  if (running === id && r?.state !== "downloading") return;
+  set((s) => ({ recs: s.recs.filter((x) => x.id !== id) }));
   if (running === id) stopDownload?.abort();
+  else if (r?.archived) void forget(r.archived);
+}
+
+// ---------------------------------------------------------------- the list, kept for a reload
+
+/** The recording open in the viewer, by key: a reload opens it again. */
+let openKey: string | undefined;
+
+export function rememberOpen(id: string) {
+  const r = recById(id);
+  openKey = r && fileKey(r);
+  saveSoon();
+}
+
+let saveTimer = 0;
+function saveSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => void saveSession(sessionNow()).catch(() => {}), 500);
+}
+
+/** The list as a reload puts it back: recordings from NOAA's archive, and those from folders the
+ *  browser can be allowed to read again. Files given one by one cannot be. */
+function sessionNow(): Session {
+  const roots: FileSystemDirectoryHandle[] = [];
+  const rootOf = (root: FileSystemDirectoryHandle) => {
+    const i = roots.indexOf(root);
+    return i < 0 ? roots.push(root) - 1 : i;
+  };
+  const list: Session["recs"] = [];
+  for (const r of recs().recs) {
+    if (r.archived) list.push({ archived: r.archived, chunk: r.chunk! });
+    else if (r.root) list.push({ root: rootOf(r.root), path: r.path });
+  }
+  for (const { root, paths } of recs().locked) for (const path of paths) list.push({ root: rootOf(root), path });
+  return { recs: list, roots, chunk: recs().chunk, open: openKey };
+}
+
+useRecs.subscribe((now, before) => {
+  if (now.recs.length !== before.recs.length || now.chunk !== before.chunk || now.locked !== before.locked) saveSoon();
+});
+
+/** Puts a saved list back (session.ts): the chunks under review and ahead take their audio from
+ *  disk, the rest of the disk is cleared, and saved scans come back (`scans`, once the model is
+ *  loaded). */
+export async function restoreList(items: Omit<Rec, "id">[], chunk: number, locked: Locked[], open?: string) {
+  chunks = Math.max(0, ...items.map((r) => r.chunk ?? 0));
+  openKey = open;
+  const keepNames = new Set<string>();
+  const fresh = await Promise.all(items.map(async (r): Promise<Rec> => {
+    const rec: Rec = { ...r, id: `rec${++counter}` };
+    if (r.chunk !== undefined && r.chunk >= chunk && r.chunk <= chunk + 1) {
+      keepNames.add(keptName(r.archived!));
+      rec.file = (await kept(r.archived!)) ?? undefined;
+    }
+    return rec;
+  }));
+  void keepOnly(keepNames);
+  set({ recs: fresh, chunk, locked });
+  return { fresh, scans: restore(fresh, false) };
 }
 
 export function download(name: string, blob: Blob) {
