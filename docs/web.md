@@ -13,9 +13,16 @@ jsDelivr CDN.
 ## Use
 
 1. Drop WAV, FLAC or AIFF recordings, or a folder of them, on the page, or click *Choose
-   recordings* or *Choose a folder*. Any sample rate works, and only the first channel is read.
-   FLAC can be up to 24-bit. For other formats or encodings (MP3, or μ-law WAV, for example),
-   convert the files to WAV, or use [`narw-detect`](../README.md#detect-upcalls).
+   recordings* or *Choose a folder*. Any sample rate works. One channel is read, the first with
+   sound: a channel whose samples never change (a recorder's unused channel) is skipped, and the
+   tables name the channel read. FLAC can be up to 24-bit. For other formats or encodings (MP3, or
+   μ-law WAV, for example), convert the files to WAV, or use
+   [`narw-detect`](../README.md#detect-upcalls).
+
+   Or choose recordings from NOAA's public passive acoustic archive (*NOAA's archive*, below the
+   list): browse its folders, or paste a `gs://noaa-passive-bioacoustic/...` path, and tick the
+   recordings. Each one is downloaded in full when its turn to be scanned comes; a 4-hour
+   64 kHz FLAC is about 450 MB. Removing a recording stops its download.
 2. The recordings are listed on the left and processed one at a time. Each one shows its
    progress, then its number of upcalls and a download button for its table. *Tables for* (below
    the list) chooses which Raven that button makes the table for. A file that cannot

@@ -3,7 +3,11 @@ import { pickFiles, saveTables } from "../actions";
 import { fmtTime } from "../lib/geometry";
 import { reviewedTables } from "../engine/api";
 import { downloadAll, downloadTable, remove, setRaven, tableName, useRecs, type Rec } from "../engine/recordings";
-import { flushReview, openRec, useApp } from "../store";
+import { flushReview, openRec, ui, useApp } from "../store";
+
+/** 405 MB, 1.2 GB. */
+export const fmtSize = (bytes: number) =>
+  bytes < 1e9 ? `${Math.max(1, Math.round(bytes / 1e6))} MB` : `${(bytes / 1e9).toFixed(1)} GB`;
 
 const threads = () => (self.crossOriginIsolated ? "multi-threaded" : "one thread");
 
@@ -17,12 +21,15 @@ export function ModelStatus() {
 
 function Status({ rec }: { rec: Rec }) {
   if (rec.state === "failed") return <span className="rs bad" title={rec.error}>{rec.error}</span>;
-  if (rec.state === "waiting") return <span className="rs">Waiting</span>;
-  if (rec.state === "scanning") {
+  if (rec.state === "waiting") {
+    return <span className="rs">Waiting{rec.archived && <span className="num"> · {fmtSize(rec.archived.size)}</span>}</span>;
+  }
+  if (rec.state === "scanning" || rec.state === "downloading") {
+    const down = rec.state === "downloading";
     return (
-      <span className="rs">
-        <span className="rbar"><i style={{ width: `${rec.progress * 100}%` }} /></span>
-        <span className="num">{Math.round(rec.progress * 100)}%</span>
+      <span className="rs" title={down ? "Downloading from NOAA's archive" : undefined}>
+        <span className={`rbar${down ? " down" : ""}`}><i style={{ width: `${rec.progress * 100}%` }} /></span>
+        <span className="num">{down ? "↓ " : ""}{Math.round(rec.progress * 100)}%</span>
       </span>
     );
   }
@@ -88,6 +95,10 @@ export function Recordings() {
           <button className="btn" onClick={() => pickFiles(true)}>
             <svg viewBox="0 0 16 16" className="line"><path d="M1.5 4.5v8h13v-6.5h-6l-1.5-1.5z" /></svg>
             Add folder
+          </button>
+          <button className="btn" onClick={() => ui({ archive: true })}>
+            <svg viewBox="0 0 16 16" className="line"><path d="M4.5 12.5h7a3 3 0 0 0 .4-6 4 4 0 0 0-7.7 1A2.5 2.5 0 0 0 4.5 12.5z" /></svg>
+            NOAA's archive
           </button>
         </div>
       </div>

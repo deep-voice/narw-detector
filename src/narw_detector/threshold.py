@@ -62,7 +62,7 @@ def main(argv: list[str] | None = None) -> None:
     net, spec, tau_now = load_model(a.model, device)
     recordings = list_recordings(a.audio)
     events = read_annotations(a.annotations, recordings)
-    scans = {name: scan_events(net, read_2k(p), spec, device)
+    scans = {name: scan_events(net, read_2k(p)[0], spec, device)
              for name, p in tqdm(recordings.items(), unit="file", mininterval=30, ascii=True)}
     scores = score_scan(scans, events, durations_s(recordings))
     print(f"{scores.n_calls:,} calls in {scores.hours:.2f} h of {len(recordings)} recordings; "

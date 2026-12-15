@@ -1,4 +1,8 @@
-"""Audio in: any WAV (or other libsndfile format), first channel, resampled to 2 kHz.
+"""Audio in: any WAV (or other libsndfile format), one channel, resampled to 2 kHz.
+
+The channel read is the first one with sound: the first whose samples change somewhere in the
+file. A recorder writes a constant (often all zeros) on a channel with no hydrophone, so a
+multichannel file can be silent on its first channel and carry the sound on another.
 
 The model was trained on recordings decimated to 2 kHz, so every input is brought to 2 kHz the
 same way for detection and for training: scipy.signal.resample_poly (a polyphase FIR with a
@@ -67,10 +71,18 @@ def n_samples_2k(path: Path) -> int:
     return math.ceil(frames * up / down)
 
 
-def read_2k(path: Path) -> np.ndarray:
-    """The whole file's first channel at 2 kHz, float32."""
+def sounding_channel(x: np.ndarray) -> int:
+    """The first channel of x (frames, channels) whose samples change; 0 when none does."""
+    changes = x.max(axis=0) != x.min(axis=0)
+    return int(changes.argmax()) if changes.any() else 0
+
+
+def read_2k(path: Path) -> tuple[np.ndarray, int]:
+    """The whole file's first channel with sound (sounding_channel) at 2 kHz, float32, and that
+    channel's index."""
     x, sr = sf.read(str(path), dtype="float32", always_2d=True)
-    return resample(x[:, 0], sr)
+    channel = sounding_channel(x)
+    return resample(x[:, channel], sr), channel
 
 
 def window(x: np.ndarray, start: int, n: int) -> np.ndarray:
@@ -99,7 +111,7 @@ class AudioStore:
         if not out.exists():
             out.parent.mkdir(parents=True, exist_ok=True)
             tmp = out.with_suffix(".part.wav")
-            sf.write(str(tmp), read_2k(path), SAMPLE_RATE, subtype="FLOAT")
+            sf.write(str(tmp), read_2k(path)[0], SAMPLE_RATE, subtype="FLOAT")
             tmp.rename(out)
         return out
 

@@ -37,7 +37,7 @@ async function standIn(win) {
   }
   return probs;
 }
-const { events, format } = await scanRecording(blob, cfg, standIn);
-const table = selectionTable(detections(events, cfg.tau), cfg);
+const { events, format, channel } = await scanRecording(blob, cfg, standIn);
+const table = selectionTable(detections(events, cfg.tau), cfg, channel);
 writeFileSync(join(outDir, "table.txt"), table);
 writeFileSync(join(outDir, "table.raventable"), workbenchTable(table, `~/${basename(wavPath)}`, format));

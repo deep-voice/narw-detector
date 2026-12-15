@@ -2,7 +2,8 @@
 // the command palette and the shortcut sheet all read.
 import { api, reviewedTables } from "./engine/api";
 import { canWriteFolders, chooseFolder, filesOfFolder, filesOfInput, saveToFolders } from "./engine/folders";
-import { addFiles, type Entry } from "./engine/recordings";
+import type { ArchiveFile } from "./engine/noaa";
+import { addArchived, addFiles, type Entry } from "./engine/recordings";
 import { stop } from "./audio/player";
 import { parseFileTime } from "./lib/geometry";
 import { COLORMAPS } from "./lib/pixels";
@@ -86,6 +87,14 @@ export async function pickFiles(folder = false) {
   input.click();
 }
 
+/** Adds recordings from NOAA's archive; opens the first if none is open. */
+export function addFromArchive(files: ArchiveFile[]) {
+  const fresh = addArchived(files);
+  ui({ archive: false });
+  toast(`Added ${fresh.length} recording${fresh.length === 1 ? "" : "s"} from NOAA's archive`);
+  if (!app().source && !app().busy) void openRec(fresh[0].id);
+}
+
 export function addRecordings(entries: Entry[]) {
   const fresh = addFiles(entries);
   if (!fresh.length) return toast("No WAV, FLAC or AIFF recordings there");
@@ -127,6 +136,7 @@ export function commands(): Command[] {
   return [
     { name: "Add recordings", key: "O", run: () => pickFiles() },
     { name: "Add a folder of recordings", run: () => pickFiles(true) },
+    { name: "Add recordings from NOAA's archive", run: () => ui({ archive: true }) },
     { name: "Next recording", key: "]", run: () => stepRec(1) },
     { name: "Previous recording", key: "[", run: () => stepRec(-1) },
     ...s.models.filter((m) => m.available).map((m) => ({ name: `Run ${m.name} on this recording again`, run: () => void runModel(m.id) })),

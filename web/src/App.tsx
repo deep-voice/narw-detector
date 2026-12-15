@@ -4,6 +4,7 @@ import { filesOfDrop } from "./engine/folders";
 import { useRecs } from "./engine/recordings";
 import { Inspector } from "./panels/Inspector";
 import { Landing } from "./panels/Landing";
+import { Archive } from "./panels/Archive";
 import { Help, Palette, Toast } from "./panels/Overlays";
 import { Recordings } from "./panels/Recordings";
 import { Strip } from "./panels/Strip";
@@ -28,6 +29,10 @@ function onKey(e: KeyboardEvent) {
   }
   if (mod || typing) return;
   const s = app();
+  if (s.archive) {
+    if (key === "escape") ui({ archive: false });
+    return;
+  }
   if (key === "escape") {
     if (s.help) ui({ help: false });
     else if (s.gallery) ui({ gallery: false });
@@ -129,6 +134,7 @@ export function App() {
       <div className="shell">
         <TopBar ref={clock} />
         <Landing dragging={dragging} />
+        <Archive />
         <Toast />
       </div>
     );
@@ -145,6 +151,7 @@ export function App() {
       {dragging && <div className="dropveil"><b>Drop to add these recordings</b></div>}
       <Palette />
       <Help />
+      <Archive />
       <Toast />
     </div>
   );

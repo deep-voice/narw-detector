@@ -71,6 +71,8 @@ export interface AppState {
   gallery: boolean;
   palette: boolean;
   help: boolean;
+  /** NOAA's archive, open to choose recordings from. */
+  archive: boolean;
   toast: { msg: string; n: number };
   stamps: number[];
 }
@@ -103,6 +105,7 @@ export const useApp = create<AppState>(() => ({
   gallery: false,
   palette: false,
   help: false,
+  archive: false,
   toast: { msg: "", n: 0 },
   stamps: [],
 }));
@@ -244,7 +247,7 @@ export function autoLevel() {
  *  and its detections appear when the scan is done. */
 export async function openRec(id: string) {
   flushReview();
-  set({ busy: "Reading the recording" });
+  set({ busy: recById(id)?.file ? "Reading the recording" : "Downloading the recording from NOAA's archive" });
   try {
     const source = await api.open(id);
     if (recById(id) === undefined) return;
@@ -541,7 +544,7 @@ export function stepRec(dir: 1 | -1) {
   void openRec(next.id);
 }
 
-export const ui = (patch: Partial<Pick<AppState, "tab" | "filter" | "gallery" | "palette" | "help" | "primary">>) =>
+export const ui = (patch: Partial<Pick<AppState, "tab" | "filter" | "gallery" | "palette" | "help" | "archive" | "primary">>) =>
   set(patch);
 export const setHidden = (model: string, hidden: boolean) =>
   set((s) => ({ hidden: { ...s.hidden, [model]: hidden } }));

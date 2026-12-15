@@ -3,7 +3,7 @@
 // browser.
 import type { SpecMeta, SpecParams } from "../lib/geometry";
 import { pyRepr, pyRound } from "./pipeline.js";
-import { downloadTable, fileKey, recById, scanFirst, tableName, useRecs, type Rec } from "./recordings";
+import { downloadTable, fileKey, fileOf, recById, scanFirst, tableName, useRecs, type Rec } from "./recordings";
 
 export interface Source {
   sid: string;
@@ -171,8 +171,8 @@ function reviewTable(rec: Rec) {
   const head = ["Selection", "View", "Channel", "Begin Time (s)", "End Time (s)", "Low Freq (Hz)", "High Freq (Hz)",
     "Tags", "Score", "Status", "Source", "Notes"];
   const clean = (s: string) => s.replace(/[\t\n\r]+/g, " ");
-  const lines = rows.map((r, i) => [i + 1, "Spectrogram 1", 1, num(r.t0, 4), num(r.t1, 4), num(r.f0, 2),
-    num(r.f1, 2), clean(r.label), r.score, r.status, r.source, clean(r.note)].join("\t"));
+  const lines = rows.map((r, i) => [i + 1, "Spectrogram 1", rec.channel ?? 1, num(r.t0, 4), num(r.t1, 4),
+    num(r.f0, 2), num(r.f1, 2), clean(r.label), r.score, r.status, r.source, clean(r.note)].join("\t"));
   return { text: [head.join("\t"), ...lines].join("\n") + "\n", rows: rows.length };
 }
 
@@ -194,7 +194,7 @@ export function reviewedTables() {
 export const api = {
   open: async (sid: string): Promise<Source> => {
     const rec = recOf(sid);
-    const opened = await call<Omit<Source, "sid" | "url" | "name">>("open", { sid, file: rec.file });
+    const opened = await call<Omit<Source, "sid" | "url" | "name">>("open", { sid, file: await fileOf(sid) });
     return { sid, url: fileKey(rec), name: rec.path, ...opened };
   },
   meta: (sid: string, spec: SpecParams) => call<SpecMeta>("meta", { sid, spec }),

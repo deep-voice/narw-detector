@@ -2,12 +2,13 @@
 
     narw-detect RECORDINGS... --model MODEL_DIR --out OUT_DIR
 
-RECORDINGS are audio files or folders (searched recursively for .wav / .flac / .aif / .aiff), at
-any sample rate; each is resampled to 2 kHz. Writes OUT_DIR/detections.csv (file, start_s, end_s,
-confidence: one row per detected call) and, per recording, a Raven Pro selection table,
-OUT_DIR/<recording stem>.selections.txt, and the same selections as a Raven Workbench table,
-OUT_DIR/<recording stem>.raventable. A detection is a merged event whose confidence (its peak
-frame probability) is at least the model's operating point tau, from MODEL_DIR/config.json.
+RECORDINGS are audio files or folders (searched recursively for .wav / .flac / .aif / .aiff), at any
+sample rate; each one's first channel with sound (audio.py) is resampled to 2 kHz. Writes
+OUT_DIR/detections.csv (file, start_s, end_s, confidence: one row per detected call) and, per
+recording, a Raven Pro selection table, OUT_DIR/<recording stem>.selections.txt, and the same
+selections as a Raven Workbench table, OUT_DIR/<recording stem>.raventable. A detection is a merged
+event whose confidence (its peak frame probability) is at least the model's operating point tau,
+from MODEL_DIR/config.json.
 """
 from __future__ import annotations
 
@@ -63,9 +64,10 @@ def main(argv: list[str] | None = None) -> None:
     print(f"{len(files)} recordings, model {a.model} (tau {tau:.4f}), device {device}")
     rows = []
     for f in tqdm(files, unit="file", mininterval=30, ascii=True):
-        dets = detections(scan_events(net, read_2k(f), spec, device), tau)
+        x, channel = read_2k(f)
+        dets = detections(scan_events(net, x, spec, device), tau)
         table = a.out / f"{f.stem}.selections.txt"
-        write_selection_table(table, dets)
+        write_selection_table(table, dets, channel + 1)
         write_workbench_table(a.out / f"{f.stem}.raventable", table, f)
         rows += [(str(f), t0, t1, c) for t0, t1, c in dets]
     out = pd.DataFrame(rows, columns=["file", "start_s", "end_s", "confidence"]).round(4)

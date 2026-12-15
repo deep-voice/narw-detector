@@ -2,7 +2,7 @@
 // (runWindow), so this module runs the same in a browser worker and in Node (tests/test_web.py).
 //
 // Each part follows its Python counterpart in src/narw_detector/:
-//   openAudio (and flac.js)       audio.py read_2k: the first channel of a WAV, FLAC or AIFF
+//   openAudio (and flac.js)       audio.py read_2k: the first channel with sound of a WAV, FLAC or AIFF
 //                                 file, as soundfile reads it
 //   Resampler                     audio.py resample: scipy.signal.resample_poly to 2 kHz
 //   windowStarts, scanRecording   scan.py: 60 s windows at a 30 s hop, the last one zero-padded
@@ -116,31 +116,80 @@ function aiffLayout(comm, aifc, dataOffset, dataBytes) {
            dataOffset, frames: Math.min(declared, Math.floor(dataBytes / blockAlign)) };
 }
 
-/** (DataView, frame index) -> the first channel's sample as a float32 value, scaled as
- *  soundfile's float32 read scales it (libsndfile's normalisation). */
-function channelReader({ encoding, bits, little, blockAlign }) {
+/** (DataView, frame index) -> channel c's sample as a float32 value, scaled as soundfile's
+ *  float32 read scales it (libsndfile's normalisation). */
+function channelReader({ encoding, bits, little, blockAlign }, c) {
+  const at = (i) => i * blockAlign + c * (bits / 8);
   if (encoding === "float") {
-    return bits === 32 ? (v, i) => v.getFloat32(i * blockAlign, little)
-      : (v, i) => Math.fround(v.getFloat64(i * blockAlign, little));
+    return bits === 32 ? (v, i) => v.getFloat32(at(i), little)
+      : (v, i) => Math.fround(v.getFloat64(at(i), little));
   }
-  if (encoding === "uint") return (v, i) => (v.getUint8(i * blockAlign) - 128) / 128;
+  if (encoding === "uint") return (v, i) => (v.getUint8(at(i)) - 128) / 128;
   switch (bits) {
-    case 8: return (v, i) => v.getInt8(i * blockAlign) / 128;
-    case 16: return (v, i) => v.getInt16(i * blockAlign, little) / 32768;
+    case 8: return (v, i) => v.getInt8(at(i)) / 128;
+    case 16: return (v, i) => v.getInt16(at(i), little) / 32768;
     case 24: return little
       ? (v, i) => {
-        const p = i * blockAlign;
+        const p = at(i);
         return (v.getUint8(p) | (v.getUint8(p + 1) << 8) | (v.getInt8(p + 2) << 16)) / 8388608;
       }
       : (v, i) => {
-        const p = i * blockAlign;
+        const p = at(i);
         return ((v.getInt8(p) << 16) | (v.getUint8(p + 1) << 8) | v.getUint8(p + 2)) / 8388608;
       };
-    default: return (v, i) => Math.fround(v.getInt32(i * blockAlign, little)) / 2147483648;
+    default: return (v, i) => Math.fround(v.getInt32(at(i), little)) / 2147483648;
   }
 }
 
-/** Frames [lo, hi) of the first channel, as float32 values in a Float64Array. */
+/** Which channels' samples change, seen block by block. Once the first channel changes it is
+ *  the one read, so most files are looked at no further than their first block; a file whose
+ *  first channel is constant is looked at to its end. */
+class Changes {
+  constructor(channels) {
+    this.first = new Array(channels).fill(null);
+    this.changed = new Array(channels).fill(false);
+  }
+
+  /** n samples of channel c, by at(i). */
+  see(c, at, n) {
+    if (this.changed[c] || n === 0) return;
+    if (this.first[c] === null) this.first[c] = at(0);
+    for (let i = 0; i < n; i++) {
+      if (at(i) !== this.first[c]) {
+        this.changed[c] = true;
+        return;
+      }
+    }
+  }
+
+  get settled() { return this.changed[0]; }
+
+  /** audio.py sounding_channel: the first channel that changes, 0 when none does. */
+  get channel() { return Math.max(0, this.changed.indexOf(true)); }
+}
+
+const LOOK_BYTES = 1 << 22;
+
+async function soundingWavChannel(blob, header) {
+  const changes = new Changes(header.channels);
+  const readers = Array.from({ length: header.channels }, (_, c) => channelReader(header, c));
+  const step = Math.max(1, Math.floor(LOOK_BYTES / header.blockAlign));
+  for (let lo = 0; lo < header.frames && !changes.settled; lo += step) {
+    const n = Math.min(step, header.frames - lo);
+    const view = await bytesOf(blob, header.dataOffset + lo * header.blockAlign, n * header.blockAlign);
+    readers.forEach((read, c) => changes.see(c, (i) => read(view, i), n));
+  }
+  return changes.channel;
+}
+
+async function soundingFlacChannel(blob) {
+  const probe = await openFlac(blob);
+  const changes = new Changes(probe.channels);
+  await probe.eachFrame((c, samples, n) => changes.see(c, (i) => samples[i], n), () => changes.settled);
+  return changes.channel;
+}
+
+/** Frames [lo, hi) of the channel read, as float32 values in a Float64Array. */
 async function readFrames(blob, header, read, lo, hi) {
   const out = new Float64Array(hi - lo);
   if (hi <= lo) return out;
@@ -150,9 +199,10 @@ async function readFrames(blob, header, read, lo, hi) {
   return out;
 }
 
-/** A WAV, FLAC or AIFF file's reader: {sampleRate, frames, format, read(lo, hi)}, where format
- *  is {type: "WAV" | "FLAC" | "AIFF", encoding: "int" | "uint" | "float", bits, channels} and read
- *  resolves to the first channel's frames [lo, hi) as float32 values in a Float64Array. */
+/** A WAV, FLAC or AIFF file's reader: {sampleRate, frames, format, channel, read(lo, hi)}, where
+ *  format is {type: "WAV" | "FLAC" | "AIFF", encoding: "int" | "uint" | "float", bits, channels},
+ *  channel (from 0) is the first channel with sound (audio.py sounding_channel), and read
+ *  resolves to its frames [lo, hi) as float32 values in a Float64Array. */
 export async function openAudio(blob) {
   const head = await bytesOf(blob, 0, 12);
   const magic = head.byteLength === 12 ? fourcc(head, 0) + fourcc(head, 8) : "";
@@ -161,6 +211,7 @@ export async function openAudio(blob) {
     // libsndfile reads 12-bit FLAC as 16-bit and 20-bit as 24-bit.
     flac.format = { type: "FLAC", encoding: "int", bits: Math.ceil(flac.depth / 8) * 8,
                     channels: flac.channels };
+    if (flac.channels > 1) flac.channel = await soundingFlacChannel(blob);
     return flac;
   }
   const wav = magic === "RIFFWAVE";
@@ -168,10 +219,11 @@ export async function openAudio(blob) {
     throw new Error("not a WAV, FLAC or AIFF file");
   }
   const header = wav ? await readWavHeader(blob) : await readAiffHeader(blob);
-  const read = channelReader(header);
+  const channel = header.channels > 1 ? await soundingWavChannel(blob, header) : 0;
+  const read = channelReader(header, channel);
   const { encoding, bits, channels } = header;
   return { sampleRate: header.sampleRate, frames: header.frames,
-           format: { type: wav ? "WAV" : "AIFF", encoding, bits, channels },
+           format: { type: wav ? "WAV" : "AIFF", encoding, bits, channels }, channel,
            read: (lo, hi) => readFrames(blob, header, read, lo, hi) };
 }
 
@@ -352,7 +404,7 @@ export async function scanRecording(blob, cfg, runWindow, onProgress = () => {},
     onProgress(w + 1, starts.length);
   }
   return { events: merge(events), sampleRate: source.audio.sampleRate, samples2k: source.length,
-           format: workbenchFormat(source.audio) };
+           format: workbenchFormat(source.audio), channel: source.audio.channel + 1 };
 }
 
 /** scan.detections: the merged events whose confidence reaches tau. */
@@ -384,9 +436,9 @@ const TABLE_COLUMNS = ["Selection", "View", "Channel", "Begin Time (s)", "End Ti
                        "Low Freq (Hz)", "High Freq (Hz)", "Confidence"];
 
 /** raven.write_selection_table's text: one selection per detection, tab-separated. */
-export function selectionTable(calls, cfg) {
+export function selectionTable(calls, cfg, channel) {
   const rows = calls.map(([t0, t1, c], i) => [
-    i + 1, "Spectrogram 1", 1, pyRepr(pyRound(t0, 4)), pyRepr(pyRound(t1, 4)),
+    i + 1, "Spectrogram 1", channel, pyRepr(pyRound(t0, 4)), pyRepr(pyRound(t1, 4)),
     pyRepr(cfg.low_hz), pyRepr(cfg.high_hz), pyRepr(pyRound(c, 4)),
   ].join("\t"));
   return [TABLE_COLUMNS.join("\t"), ...rows].join("\n") + "\n";

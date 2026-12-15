@@ -15,7 +15,7 @@ import pytest
 import soundfile as sf
 
 from conftest import recording
-from narw_detector.audio import SAMPLE_RATE, read_2k, window
+from narw_detector.audio import SAMPLE_RATE, read_2k, sounding_channel, window
 from narw_detector.events import merge, window_events
 from narw_detector.onnxmodel import runtime_config
 from narw_detector.raven import workbench_format, workbench_table, write_selection_table
@@ -38,14 +38,14 @@ def stand_in(win: np.ndarray) -> np.ndarray:
 
 def python_table(path: Path, out: Path) -> str:
     """scan.scan_events with the stand-in in place of the network, then the table."""
-    x = read_2k(path)
+    x, channel = read_2k(path)
     n = int(WINDOW_S * SAMPLE_RATE)
     n_in = RenderSpec().n_frames(n)
     events = []
     for s in window_starts(len(x)):
         probs = stand_in(window(x, int(s * SAMPLE_RATE), n))
         events += [(s + a, s + b, c) for a, b, c in window_events(probs, n_in)]
-    write_selection_table(out, detections(merge(events), TAU))
+    write_selection_table(out, detections(merge(events), TAU), channel + 1)
     return out.read_text()
 
 
@@ -61,11 +61,17 @@ def python_table(path: Path, out: Path) -> str:
     ("rec.flac", 22_050, "PCM_S8", 1, 61, [30.0]),
     ("rec.aif", 2000, "PCM_16", 1, 150, [29.5, 59.7, 90.2, 140.0]),
     ("rec.aiff", 48_000, "PCM_24", 2, 70, [10.0, 62.0]),
+    # The sound on the third channel, after a silent one and a constant one.
+    ("rec.wav", 2000, "PCM_16", 3, 150, [29.5, 59.7, 90.2, 140.0]),
+    ("rec.flac", 64_000, "PCM_24", 3, 61, [20.0]),
+    ("rec.aif", 2000, "PCM_16", 3, 150, [29.5, 59.7, 90.2, 140.0]),
 ])
 def test_web_pipeline_matches_the_package(tmp_path, name, sr, subtype, channels, seconds, calls):
     x = recording(seconds, calls, sr=sr)
     if channels == 2:
         x = np.stack([x, recording(seconds, [], sr=sr, seed=1)], 1)
+    if channels == 3:
+        x = np.stack([np.zeros_like(x), np.full_like(x, 0.1), x], 1)
     wav = tmp_path / name
     sf.write(str(wav), x, sr, subtype=subtype, format="AIFF" if ".aif" in name else None)
     config = tmp_path / "narw_upcall.json"
@@ -75,7 +81,7 @@ def test_web_pipeline_matches_the_package(tmp_path, name, sr, subtype, channels,
     assert r.returncode == 0, r.stderr
 
     js = np.fromfile(tmp_path / "js" / "signal_2k.f32", dtype="<f4")
-    py = read_2k(wav)
+    py, _ = read_2k(wav)
     assert js.shape == py.shape, (js.shape, py.shape)
     np.testing.assert_allclose(js, py, rtol=0, atol=1e-7)
     want = python_table(wav, tmp_path / "py.txt")
@@ -105,9 +111,10 @@ def flac_test_signal(sr: int) -> np.ndarray:
 @pytest.mark.parametrize("subtype", ["PCM_S8", "PCM_16", "PCM_24"])
 def test_web_flac_decoder_matches_soundfile(tmp_path, subtype, level):
     """web/src/engine/flac.js against libFLAC (via soundfile), sample for sample, mono and
-    stereo."""
+    stereo; and the right channel, read when the left is silent, through every stereo mode."""
     x = flac_test_signal(8000)
-    for name, audio in [("mono.flac", x[:, 0]), ("stereo.flac", x)]:
+    right = np.stack([np.zeros(len(x)), x[:, 1]], 1)
+    for name, audio in [("mono.flac", x[:, 0]), ("stereo.flac", x), ("right.flac", right)]:
         path = tmp_path / name
         sf.write(str(path), audio, 8000, subtype=subtype, compression_level=level)
         r = subprocess.run([NODE, str(DECODE), str(path), str(tmp_path / "js.f32")],
@@ -115,7 +122,7 @@ def test_web_flac_decoder_matches_soundfile(tmp_path, subtype, level):
         assert r.returncode == 0, r.stderr
         js = np.fromfile(tmp_path / "js.f32", dtype="<f4")
         want, _ = sf.read(str(path), dtype="float32", always_2d=True)
-        np.testing.assert_array_equal(js, want[:, 0])
+        np.testing.assert_array_equal(js, want[:, sounding_channel(want)])
 
 
 @pytest.mark.parametrize(("subtype", "endian"), [
@@ -123,10 +130,12 @@ def test_web_flac_decoder_matches_soundfile(tmp_path, subtype, level):
     ("PCM_32", "FILE"), ("FLOAT", "FILE"), ("DOUBLE", "FILE"),
 ])
 def test_web_aiff_reader_matches_soundfile(tmp_path, subtype, endian):
-    """pipeline.js's AIFF reader against libsndfile, sample for sample, mono and stereo. FLOAT
-    and DOUBLE make AIFF-C files (fl32, fl64), little-endian 16-bit an AIFF-C "sowt" one."""
+    """pipeline.js's AIFF reader against libsndfile, sample for sample, mono and stereo, and the
+    right channel when the left is silent. FLOAT and DOUBLE make AIFF-C files (fl32, fl64),
+    little-endian 16-bit an AIFF-C "sowt" one."""
     x = flac_test_signal(8000)
-    for name, audio in [("mono.aif", x[:, 0]), ("stereo.aiff", x)]:
+    right = np.stack([np.zeros(len(x)), x[:, 1]], 1)
+    for name, audio in [("mono.aif", x[:, 0]), ("stereo.aiff", x), ("right.aiff", right)]:
         path = tmp_path / name
         sf.write(str(path), audio, 8000, subtype=subtype, endian=endian, format="AIFF")
         r = subprocess.run([NODE, str(DECODE), str(path), str(tmp_path / "js.f32")],
@@ -134,7 +143,7 @@ def test_web_aiff_reader_matches_soundfile(tmp_path, subtype, endian):
         assert r.returncode == 0, r.stderr
         js = np.fromfile(tmp_path / "js.f32", dtype="<f4")
         want, _ = sf.read(str(path), dtype="float32", always_2d=True)
-        np.testing.assert_array_equal(js, want[:, 0])
+        np.testing.assert_array_equal(js, want[:, sounding_channel(want)])
 
 
 def test_web_flac_reports_a_cut_off_file(tmp_path):

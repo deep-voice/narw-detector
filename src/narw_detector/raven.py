@@ -40,12 +40,14 @@ WORKBENCH_ENCODINGS = {"PCM_S8": ("Signed 8 bit data", 8), "PCM_16": ("Signed 16
                        "ULAW": ("U-Law encoded.", 8), "ALAW": ("A-Law encoded.", 8)}
 
 
-def write_selection_table(path: Path, events: list[tuple[float, float, float]]) -> None:
-    """events (t0_s, t1_s, confidence) in file seconds -> a Raven selection table at path."""
+def write_selection_table(path: Path, events: list[tuple[float, float, float]],
+                          channel: int) -> None:
+    """events (t0_s, t1_s, confidence) in file seconds, found on the recording's channel
+    (counted from 1, as Raven does) -> a Raven selection table at path."""
     table = pd.DataFrame({
         "Selection": range(1, len(events) + 1),
         "View": "Spectrogram 1",
-        "Channel": 1,
+        "Channel": channel,
         BEGIN: [round(e[0], 4) for e in events],
         END: [round(e[1], 4) for e in events],
         "Low Freq (Hz)": LOW_HZ,

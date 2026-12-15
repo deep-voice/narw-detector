@@ -119,8 +119,8 @@ you need to follow them. What the detector does and how to use it is in the [REA
 - **Calls.** North Atlantic right whale upcalls rise through about 90–210 Hz in roughly one
   second. Humpback song units can look like them; they repeat every few seconds, which is what
   the 60 s context and the mined song tiles are for.
-- **Model input.** The first channel only, resampled to 2 kHz. A 0–500 Hz spectrogram (`n_fft`
-  256, hop 64), a 60 s window of six 10 s slots.
+- **Model input.** One channel, the first with sound (`audio.sounding_channel`), resampled to
+  2 kHz. A 0–500 Hz spectrogram (`n_fft` 256, hop 64), a 60 s window of six 10 s slots.
 - **Decoding.** An event is a run of at least 2 frames above 0.4; its confidence is its highest
   frame probability. A detection is an event whose confidence reaches τ.
 - **Annotations.** Raven Pro selection tables, or a CSV (`file`, `start`, `end`, optional

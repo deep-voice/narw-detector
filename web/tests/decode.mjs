@@ -2,7 +2,7 @@
 //
 //     node web/tests/decode.mjs RECORDING OUT.f32
 //
-// Writes the first channel at the file's own sample rate, raw float32.
+// Writes the channel it reads (the first with sound) at the file's own sample rate, raw float32.
 import { openAsBlob, writeFileSync } from "node:fs";
 
 import { openAudio } from "../src/engine/pipeline.js";

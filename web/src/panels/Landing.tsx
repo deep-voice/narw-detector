@@ -1,5 +1,6 @@
 // The page before any recording is added: what the app does, and a place to drop recordings.
 import { pickFiles } from "../actions";
+import { ui } from "../store";
 import { ModelStatus } from "./Recordings";
 
 /** A stylised upcall over noise, for the drop zone. */
@@ -38,6 +39,7 @@ export function Landing({ dragging }: { dragging: boolean }) {
             <button className="btn primary" onClick={() => pickFiles()}>Choose recordings</button>
             <button className="btn" onClick={() => pickFiles(true)}>Choose a folder</button>
           </div>
+          <button className="link" onClick={() => ui({ archive: true })}>or choose from NOAA's archive</button>
         </div>
         <ModelStatus />
       </div>

@@ -54,12 +54,12 @@ async function scan(id, file) {
     trace.add(window++ * config.hop_s, probs);
     return probs;
   };
-  const { events, samples2k, format } = await scanRecording(file, config, runWindow,
+  const { events, samples2k, format, channel } = await scanRecording(file, config, runWindow,
     (done, total) => postMessage({ id, type: "progress", done, total }),
     (n2k) => { trace = traceOf(n2k); });
   const calls = detections(events, config.tau);
   postMessage({
-    id, type: "done", events, calls: calls.length, table: selectionTable(calls, config), format,
+    id, type: "done", events, calls: calls.length, table: selectionTable(calls, config, channel), format, channel,
     duration: samples2k / config.sample_rate,
     trace: { dt: trace.dt, values: Array.from(trace.values, (v) => Math.round(v * 1000) / 1000) },
   });

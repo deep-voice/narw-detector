@@ -134,8 +134,10 @@ narw-detect recordings/ --model model/ --out detections/
 
 `recordings/` can be one audio file or a folder; folders are searched recursively for `.wav`,
 `.flac`, `.aif` and `.aiff` files. Any sample rate works: every file is resampled to 2 kHz, the rate
-the model was trained on. Only the first channel is read. Detection runs on a CUDA GPU when
-there is one, and otherwise on the CPU (`--device` to choose).
+the model was trained on. One channel is read: the first with sound. A channel whose samples never
+change, as a recorder writes where no hydrophone is connected, is skipped, and the tables name the
+channel read. Detection runs on a CUDA GPU when there is one, and otherwise on the CPU (`--device`
+to choose).
 Apple silicon (`--device mps`) is used only when asked for: some PyTorch versions crash running
 the model on it.
 
@@ -160,8 +162,9 @@ the model on it.
 ### In your web browser, without installing anything
 
 The [web app](https://deep-voice.github.io/narw-detector/) runs the detector in the browser, on
-any operating system. Drop WAV, FLAC or AIFF recordings on the page, and it makes the same Raven
-tables as `narw-detect` for each one. It also shows each recording as a spectrogram,
+any operating system. Drop WAV, FLAC or AIFF recordings on the page, or choose them from NOAA's
+public passive acoustic archive, and it makes the same Raven tables as `narw-detect` for each one.
+It also shows each recording as a spectrogram,
 with the detections on it, for you to listen to and review. The recordings are not uploaded:
 everything runs on your computer. See [docs/web.md](docs/web.md).
 

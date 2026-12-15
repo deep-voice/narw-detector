@@ -165,12 +165,15 @@ class FlacReader {
     this.chan = Array.from({ length: info.channels }, () => new Int32Array(MAX_BLOCK));
     this.scale = 2 ** (1 - info.depth);
     this.decoded = 0;
-    this.pcm = new Float64Array(0); // the first channel's samples [pcmStart, pcmStart + pcmLen)
+    this.mixed = new Int32Array(MAX_BLOCK); // a stereo channel, decorrelation undone
+    /** The channel read, from 0 (pipeline.js openAudio sets it). */
+    this.channel = 0;
+    this.pcm = new Float64Array(0); // the channel's samples [pcmStart, pcmStart + pcmLen)
     this.pcmStart = 0;
     this.pcmLen = 0;
   }
 
-  /** The first channel's samples [lo, hi), as float32 values in a Float64Array. */
+  /** The channel's samples [lo, hi), as float32 values in a Float64Array. */
   async read(lo, hi) {
     if (lo < this.pcmStart || lo > this.pcmStart + this.pcmLen) {
       throw new Error("a FLAC file is read forwards only");
@@ -184,6 +187,23 @@ class FlacReader {
   }
 
   async decodeNext() {
+    const [n, mode] = await this.nextFrame();
+    this.append(this.samplesOf(this.channel, n, mode), Math.min(n, this.frames - this.decoded));
+  }
+
+  /** Decodes every frame to the end of the file, or until done() is true, giving each channel's
+   *  samples to see(channel, samples, n). */
+  async eachFrame(see, done) {
+    while (this.decoded < this.frames && !done()) {
+      const [n, mode] = await this.nextFrame();
+      const m = Math.min(n, this.frames - this.decoded);
+      for (let c = 0; c < this.channels; c++) see(c, this.samplesOf(c, n, mode), m);
+      this.decoded += m;
+    }
+  }
+
+  /** Reads the next frame into this.chan; returns [samples per channel, channel assignment]. */
+  async nextFrame() {
     let at = this.bits.align();
     if (this.bits.b.length - at < FRAME_BOUND && this.fileAt < this.blob.size) {
       const more = new Uint8Array(
@@ -204,7 +224,7 @@ class FlacReader {
       throw e === END ? this.cutOff() : e;
     }
     if (this.bits.align() > this.bits.b.length) throw this.cutOff();
-    this.append(this.firstChannel(n, mode), Math.min(n, this.frames - this.decoded));
+    return [n, mode];
   }
 
   /** Decodes one frame into this.chan; returns [samples per channel, channel assignment]. */
@@ -235,14 +255,20 @@ class FlacReader {
     return [n, mode];
   }
 
-  /** The left (first) channel, undoing stereo decorrelation. */
-  firstChannel(n, mode) {
+  /** Channel c's samples in the frame just decoded, undoing stereo decorrelation. */
+  samplesOf(c, n, mode) {
+    if (mode < 8 || (mode === 8 && c === 0)) return this.chan[c];
     const [a, b] = this.chan;
-    if (mode === 9) for (let i = 0; i < n; i++) a[i] += b[i];                 // side, right
-    if (mode === 10) {                                                        // mid, side
-      for (let i = 0; i < n; i++) a[i] = ((a[i] * 2 + (b[i] & 1)) + b[i]) >> 1;
+    const out = this.mixed;
+    for (let i = 0; i < n; i++) {
+      if (mode === 8) out[i] = a[i] - b[i];                                   // left, side
+      else if (mode === 9) out[i] = c === 0 ? a[i] + b[i] : b[i];             // side, right
+      else {                                                                  // mid, side
+        const mid = a[i] * 2 + (b[i] & 1);
+        out[i] = (c === 0 ? mid + b[i] : mid - b[i]) >> 1;
+      }
     }
-    return a;
+    return out;
   }
 
   append(samples, n) {
