@@ -210,6 +210,9 @@ input[type="range"] { width: 100%; accent-color: var(--amber); margin: 0; }
 .keys span { color: var(--muted); }
 .sheet:has(.howto) { max-height: 90vh; overflow: auto; }
 .howto p { margin: 0; color: var(--muted); line-height: 1.5; }
+.remail .note { text-align: left; line-height: 1.6; }
+.remail a.btn { color: var(--fg); text-decoration: none; }
+.raddr { color: var(--fg); font: 500 12px var(--font-mono); user-select: all; }
 .rdetails { margin: 0; padding: 12px 18px; max-height: 40vh; overflow: auto; font: 11.5px/1.6 var(--font-mono); color: var(--muted); white-space: pre-wrap; word-break: break-word; }
 .btn.link, button.link { padding: 0; border: 0; background: none; color: var(--fg); text-decoration: underline; cursor: pointer; font: inherit; }
 .howto { padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }

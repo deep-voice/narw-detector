@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { details, issueUrl, mailUrl, note, type Info } from "./report";
+import { details, gmailUrl, issueUrl, mailUrl, note, type Info } from "./report";
 
 const info: Info = {
   version: "abc1234", browser: "TestBrowser/1.0", threads: "multi-threaded", model: "ready",
@@ -39,5 +39,14 @@ describe("report", () => {
     const url = mailUrl(info);
     expect(url.startsWith("mailto:naama@deepvoicefoundation.com?subject=")).toBe(true);
     expect(decodeURIComponent(url.split("&body=")[1])).toContain("- Browser: TestBrowser/1.0");
+  });
+
+  it("writes the same email as a new message in Gmail", () => {
+    const url = new URL(gmailUrl(info));
+    expect(url.origin + url.pathname).toBe("https://mail.google.com/mail/");
+    expect(url.searchParams.get("view")).toBe("cm");
+    expect(url.searchParams.get("to")).toBe("naama@deepvoicefoundation.com");
+    expect(url.searchParams.get("su")).toBe("Right whale upcall detector: a bug");
+    expect(url.searchParams.get("body")).toContain("- Browser: TestBrowser/1.0");
   });
 });

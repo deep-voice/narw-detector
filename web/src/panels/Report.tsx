@@ -1,10 +1,11 @@
 // "Report a bug": shows what the report will say about the app, then opens it as a GitHub issue
-// or an email (engine/report.ts).
+// or an email: in Gmail, in the computer's email app, or copied for any other (engine/report.ts).
+import { useState } from "react";
 import { ARCHIVE_URL } from "../engine/noaa";
 import { recById, recs, tauNow } from "../engine/recordings";
-import { details, issueUrl, mailUrl, type Info } from "../engine/report";
+import { address, body, details, gmailUrl, issueUrl, mailUrl, type Info } from "../engine/report";
 import { fmtTime } from "../lib/geometry";
-import { app, ui, useApp } from "../store";
+import { app, toast, ui, useApp } from "../store";
 
 /** A recording from this computer is not named: a GitHub issue is public. */
 function infoNow(): Info {
@@ -26,9 +27,17 @@ function infoNow(): Info {
   };
 }
 
+const copy = (text: string, what: string) =>
+  void navigator.clipboard.writeText(text).then(() => toast(`Copied ${what}`), () => toast(`Could not copy ${what}`));
+
 export function Report() {
   const open = useApp((s) => s.report);
   if (!open) return null;
+  return <Sheet />;
+}
+
+function Sheet() {
+  const [email, setEmail] = useState(false);
   const info = infoNow();
   const close = () => ui({ report: false });
   return (
@@ -45,9 +54,20 @@ export function Report() {
           <button className="btn primary" autoFocus onClick={() => { window.open(issueUrl(info), "_blank", "noopener"); close(); }}>
             Open a GitHub issue
           </button>
-          <button className="btn" onClick={() => { location.href = mailUrl(info); close(); }}>Email instead</button>
+          <button className={`btn${email ? " on" : ""}`} onClick={() => setEmail(true)}>Email instead</button>
           <span className="note">GitHub issues are public and need a GitHub account.</span>
         </div>
+        {email && (
+          <div className="afoot remail">
+            <a className="btn" href={gmailUrl(info)} target="_blank" rel="noopener">Gmail</a>
+            <a className="btn" href={mailUrl(info)}>Email app</a>
+            <span className="note">
+              Or send it from any email to <b className="raddr">{address()}</b>{" "}
+              <button className="link" onClick={() => copy(address(), "the address")}>Copy the address</button>{" · "}
+              <button className="link" onClick={() => copy(body(info), "the report")}>Copy the report</button>
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

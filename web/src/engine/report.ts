@@ -45,12 +45,23 @@ export function details(info: Info) {
   ].join("\n");
 }
 
-const body = (info: Info) =>
+/** The report as it is sent, with room for the user's own words at the top. */
+export const body = (info: Info) =>
   `What happened?\n(What you did, what you expected, and what went wrong.)\n\n\nDetails from the app\n${details(info)}\n`;
+
+/** Where an email report goes, put together only when it is asked for. */
+export const address = () => MAILBOX.join("@");
+
+const SUBJECT = "Right whale upcall detector: a bug";
 
 export const issueUrl = (info: Info) =>
   `${ISSUES}?${new URLSearchParams({ title: "Bug: ", body: body(info), labels: "bug" })}`;
 
+/** The email, in the computer's email app. */
 export const mailUrl = (info: Info) =>
-  `mailto:${MAILBOX.join("@")}?subject=${encodeURIComponent("Right whale upcall detector: a bug")}`
-  + `&body=${encodeURIComponent(body(info))}`;
+  `mailto:${address()}?subject=${encodeURIComponent(SUBJECT)}&body=${encodeURIComponent(body(info))}`;
+
+/** The email, as a new message in Gmail on the web. */
+export const gmailUrl = (info: Info) =>
+  `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(address())}`
+  + `&su=${encodeURIComponent(SUBJECT)}&body=${encodeURIComponent(body(info))}`;

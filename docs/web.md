@@ -109,8 +109,9 @@ the line under it, and the strip at the bottom has a picture of each detection.
 - The *Call* tab measures the selected box: its peak frequency, its sweep (the median slope of
   its frequency contour, in Hz/s) and how far its peak is above the noise.
 - `?` lists every key, and `⌘K` (`Ctrl+K`) searches every action.
-- *Report a bug* (top right) opens a GitHub issue, or an email, with what the app knows filled
-  in: its version, the browser, the recordings, the last messages it showed and its last errors.
+- *Report a bug* (top right) opens a GitHub issue, or an email (in Gmail, in the computer's email
+  app, or copied to send from any other), with what the app knows filled in: its version, the
+  browser, the recordings, the last messages it showed and its last errors.
   A recording from your computer is not named, since an issue is public.
 
 Your review is kept in this browser (its local storage), under the file's name, size and date:
