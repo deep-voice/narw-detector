@@ -25,12 +25,13 @@ jsDelivr CDN.
    scanned comes (a 4-hour 64 kHz FLAC is about 450 MB). Removing a recording stops its download.
 
    A folder can be hundreds of gigabytes, so recordings from the archive go through in chunks of
-   up to 2 GB. The chunk under review keeps its audio on disk (in the browser's storage for the
-   page), so its recordings open at once, and the next chunk is scanned ahead while you review;
-   later chunks wait. *Next chunk* (below the list), or opening a recording in a later chunk,
-   deletes the audio of the chunks before it and moves on. Their tables and your verdicts are
-   kept, and a recording whose audio was deleted is downloaded again if you open it. At most two
-   chunks, 4 GB, are on disk at once.
+   up to 2 GB (recordings added later fill the last chunk first). The chunk under review keeps
+   its audio on disk (in the browser's storage for the page), so its recordings open without a
+   download, and the next chunk is scanned ahead while you review; later chunks wait. *Next
+   chunk* (below the list), or opening a recording in a later chunk, deletes the audio of the
+   chunks before it and moves on. Their tables and your verdicts are kept, and a recording whose
+   audio was deleted is downloaded again if you open it. At most two chunks, 4 GB, are on disk at
+   once.
 2. The recordings are listed on the left and scanned one at a time; a recording from NOAA's
    archive is downloaded while the one before it is scanned. Each one shows its progress, then
    its number of upcalls and a download button for its table. *With calls* (above the list)

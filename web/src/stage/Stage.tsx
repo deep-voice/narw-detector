@@ -22,19 +22,20 @@ let current: Controller | null = null;
 export const stage = () => current;
 export { togglePlay };
 
-/** Before the first picture: the recording is being read (decoded and resampled to 2 kHz). */
-function Waiting() {
+/** A recording being read (decoded and resampled to 2 kHz): before the first picture, in its
+ *  place; after, over the one on screen until the new one is in, so a long read shows. */
+function Reading({ over }: { over: boolean }) {
   const busy = useApp((s) => s.busy);
   const [read, setRead] = useState(0);
   useEffect(() => {
     reading.onProgress = setRead;
     return () => { reading.onProgress = () => {}; };
   }, []);
+  const what = busy && <><span className="spin" /> {busy} · {Math.round(read * 100)}%</>;
+  if (over) return what && <div className="float opening">{what}</div>;
   return (
     <div className="welcome">
-      <div className="waiting">
-        {busy ? <><span className="spin" /> {busy} · {Math.round(read * 100)}%</> : "Choose a recording"}
-      </div>
+      <div className="waiting">{what || "Choose a recording"}</div>
     </div>
   );
 }
@@ -194,7 +195,7 @@ export function Stage({ clock }: { clock: React.RefObject<HTMLElement> }) {
           </div>
         </div>
         {gallery && source && <ContactSheet />}
-        {!source && <Waiting />}
+        <Reading over={!!source} />
         {glError && <div className="welcome"><div><h1>Graphics problem</h1><p>{glError}</p></div></div>}
       </div>
       <div className="cv scoreWrap" title="Model score over time. Drag to move the threshold.">

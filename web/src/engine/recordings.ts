@@ -317,10 +317,15 @@ export function addFiles(entries: Entry[]) {
 /** Adds recordings from NOAA's archive, in chunks (noaa.chunksOf); each is downloaded when its
  *  turn comes. */
 export function addArchived(files: ArchiveFile[]) {
-  const of = chunksOf(files.map((f) => f.size), CHUNK_BYTES);
+  // They fill the last chunk first, if it is not behind the one under review: a second add does
+  // not start a chunk of its own, whose opening would delete the first one's audio.
+  const last = chunks >= recs().chunk ? chunks : 0;
+  const used = recs().recs.reduce((n, r) => n + (last && r.chunk === last ? r.archived!.size : 0), 0);
+  const of = chunksOf([used, ...files.map((f) => f.size)], CHUNK_BYTES).slice(1);
+  const base = last || chunks + 1;
   const fresh: Rec[] = files.map((f, i) => (
-    { id: `rec${++counter}`, path: f.name, archived: f, chunk: chunks + 1 + of[i], state: "waiting", progress: 0 }));
-  chunks += of[of.length - 1] + 1;
+    { id: `rec${++counter}`, path: f.name, archived: f, chunk: base + of[i], state: "waiting", progress: 0 }));
+  chunks = base + of[of.length - 1];
   set((s) => ({ recs: [...s.recs, ...fresh] }));
   void restore(fresh);
   return fresh;

@@ -67,6 +67,7 @@ input[type="range"] { width: 100%; accent-color: var(--amber); margin: 0; }
 .specWrap.playing { border-color: rgba(92, 225, 230, .5); }
 .float { position: absolute; display: flex; align-items: center; gap: 10px; background: rgba(8, 13, 22, .78); border: 1px solid var(--line); border-radius: 9px; padding: 5px 9px; backdrop-filter: blur(8px); font: 500 11.5px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--fg); pointer-events: none; white-space: pre; }
 .float.live { pointer-events: auto; }
+.float.opening { top: 12px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
 .hud { left: 58px; bottom: 10px; }
 .zoomchip { right: 66px; top: 10px; padding: 3px 4px 3px 10px; }
 .legend { left: 58px; top: 10px; padding: 3px; gap: 2px; font-family: var(--font-ui); }

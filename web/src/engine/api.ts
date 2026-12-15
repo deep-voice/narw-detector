@@ -3,7 +3,7 @@
 // browser.
 import type { SpecMeta, SpecParams } from "../lib/geometry";
 import { pyRepr, pyRound } from "./pipeline.js";
-import { downloadTable, fileKey, fileOf, recById, scanFirst, tableName, useRecs, type Rec } from "./recordings";
+import { downloadTable, fileKey, recById, scanFirst, tableName, useRecs, type Rec } from "./recordings";
 
 export interface Source {
   sid: string;
@@ -94,11 +94,15 @@ export const MODEL_ID = "narw";
 const display = new Worker(new URL("./display.worker.ts", import.meta.url), { type: "module" });
 const pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
 let calls = 0;
-/** Called while a recording is read for the viewer, with the fraction read. */
-export const reading = { onProgress: (_fraction: number) => {} };
+/** Called while a recording is read for the viewer, with the fraction read: only for the last
+ *  one asked for, not one it replaced. */
+export const reading = { sid: "", onProgress: (_fraction: number) => {} };
 
 display.onmessage = ({ data }) => {
-  if ("progress" in data) return reading.onProgress(data.progress);
+  if ("progress" in data) {
+    if (data.sid === reading.sid) reading.onProgress(data.progress);
+    return;
+  }
   const p = pending.get(data.id);
   pending.delete(data.id);
   if (!p) return;
@@ -194,9 +198,10 @@ export function reviewedTables() {
 // ---------------------------------------------------------------- the API
 
 export const api = {
-  open: async (sid: string): Promise<Source> => {
+  /** Reads the recording's file (fileOf) for the viewer. */
+  open: async (sid: string, file: File): Promise<Source> => {
     const rec = recOf(sid);
-    const opened = await call<Omit<Source, "sid" | "url" | "name">>("open", { sid, file: await fileOf(sid) });
+    const opened = await call<Omit<Source, "sid" | "url" | "name">>("open", { sid, file });
     return { sid, url: fileKey(rec), name: rec.path, ...opened };
   },
   meta: (sid: string, spec: SpecParams) => call<SpecMeta>("meta", { sid, spec }),

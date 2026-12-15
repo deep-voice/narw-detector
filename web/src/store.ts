@@ -5,6 +5,7 @@ import { create } from "zustand";
 import {
   api,
   MODEL_ID,
+  reading,
   type Annotations,
   type BoxGeom,
   type Levels,
@@ -14,7 +15,7 @@ import {
   type Run,
   type Source,
 } from "./engine/api";
-import { recById, recs, rememberOpen, shown, useRecs } from "./engine/recordings";
+import { fileOf, recById, recs, rememberOpen, shown, useRecs } from "./engine/recordings";
 import type { SpecMeta, SpecParams } from "./lib/geometry";
 import { prefs, rememberView, savePrefs } from "./prefs";
 import { view } from "./stage/view";
@@ -243,14 +244,26 @@ export function autoLevel() {
   set({ disp: { ...disp, loDb: lo, hiDb: lo + RANGE_DB, auto: true } });
 }
 
+/** The recording being opened, until it is on screen: asking for another one drops it. */
+let opening: string | null = null;
+
 /** Shows one of the recordings on the page. One the detector has not finished is scanned next,
  *  and its detections appear when the scan is done. */
 export async function openRec(id: string) {
+  if (id === opening) return;
+  opening = id;
   flushReview();
-  set({ busy: recById(id)?.file ? "Reading the recording" : "Downloading the recording from NOAA's archive" });
+  const rec = recById(id);
+  const name = rec?.path.slice(rec.path.lastIndexOf("/") + 1);
+  reading.sid = id;
+  reading.onProgress(0);
+  set({ busy: rec?.file ? `Reading ${name}` : `Downloading ${name} from NOAA's archive` });
   try {
-    const source = await api.open(id);
-    if (recById(id) === undefined) return;
+    const file = await fileOf(id);
+    if (opening !== id) return;
+    set({ busy: `Reading ${name}` });
+    const source = await api.open(id, file);
+    if (recById(id) === undefined || opening !== id) return;
     view.reset(source.duration, source.sr / 2);
     // Back where this recording was left, if it was open before.
     const was = prefs.views[source.url];
@@ -275,9 +288,13 @@ export async function openRec(id: string) {
     set({ models, runs, ann, primary: MODEL_ID, tab: app().tab === "call" ? "view" : app().tab });
     if (!runs.length) void runModel(MODEL_ID, true);
   } catch (e) {
-    fail("Could not open that recording", e);
+    // One dropped for another (opening has moved on) is no error.
+    if (opening === id) fail("Could not open that recording", e);
   } finally {
-    set({ busy: null });
+    if (opening === id) {
+      opening = null;
+      set({ busy: null });
+    }
   }
 }
 
@@ -540,7 +557,8 @@ export function saveView() {
  *  those). */
 export function stepRec(dir: 1 | -1) {
   const { recs: list, withCalls } = recs();
-  const i = list.findIndex((r) => r.id === app().source?.sid);
+  // From the one being opened, if there is one: each step moves on from the last.
+  const i = list.findIndex((r) => r.id === (opening ?? app().source?.sid));
   let j = i < 0 && dir < 0 ? list.length : i;
   do j += dir; while (list[j] && !shown(list[j], withCalls));
   const next = list[j];

@@ -3,7 +3,7 @@
 // audio and the box tools.
 //
 // Messages in: {id, op, args}, and {cancel: id} for a tile nobody wants any more. Out: {id, value}
-// or {id, error}, and {progress} while a recording is being read.
+// or {id, error}, and {sid, progress} while a recording is being read.
 import { Resampler, Source2k } from "./pipeline.js";
 import {
   binHz, envelope, halves, leafTile, levelsOf, loudnessDb, nFrames, pairMax, PAD_DB, Stft, TILE_W, waveBase,
@@ -75,7 +75,7 @@ async function open({ sid, file }: { sid: string; file: File }) {
     const block = await source.block(b);
     superseded();
     x.set(block.subarray(0, Math.min(BLOCK, source.length - b * BLOCK)), b * BLOCK);
-    postMessage({ progress: (b + 1) / blocks });
+    postMessage({ sid, progress: (b + 1) / blocks });
   }
   rec = { id: sid, x, wave: waveBase(x) };
   return { sr: SR, n_samples: x.length, duration: x.length / SR, channels: 1,
