@@ -3,7 +3,9 @@ import { memo, useEffect, useRef } from "react";
 import { pickFiles, saveTables } from "../actions";
 import { fmtTime } from "../lib/geometry";
 import { reviewedTables } from "../engine/api";
-import { downloadAll, downloadTable, remove, reviewChunk, setRaven, tableName, useRecs, type Rec } from "../engine/recordings";
+import {
+  downloadAll, downloadTable, remove, reviewChunk, setRaven, setWithCalls, shown, tableName, useRecs, type Rec,
+} from "../engine/recordings";
 import { unlock } from "../engine/session";
 import { flushReview, openRec, ui, useApp } from "../store";
 
@@ -122,6 +124,8 @@ function LockedFolders() {
 
 export function Recordings() {
   const recs = useRecs((s) => s.recs);
+  const withCalls = useRecs((s) => s.withCalls);
+  const rows = recs.filter((r) => shown(r, withCalls));
   const current = useRecs((s) => s.chunk);
   const stats = chunkStats(recs);
   const last = Math.max(0, ...stats.keys());
@@ -139,12 +143,17 @@ export function Recordings() {
   return (
     <aside className="recs">
       <div className="rhead">
-        <h3>Recordings <span className="num">{recs.length}</span></h3>
+        <h3>Recordings <span className="num">{withCalls ? `${rows.length} of ${recs.length}` : recs.length}</span></h3>
+      </div>
+      <div className="seg rfilt" title="List only the recordings with calls; [ and ] step through those">
+        <button className={withCalls ? "" : "on"} onClick={() => setWithCalls(false)}>All</button>
+        <button className={withCalls ? "on" : ""} onClick={() => setWithCalls(true)}>With calls</button>
       </div>
       <ModelStatus />
       <div className="rlist" ref={list}>
         <LockedFolders />
-        {recs.map((r, i) => (r.chunk !== undefined && r.chunk !== recs[i - 1]?.chunk ? [
+        {withCalls && !rows.length && recs.length > 0 && <div className="note rskip">No recording with calls yet</div>}
+        {rows.map((r, i) => (r.chunk !== undefined && r.chunk !== rows[i - 1]?.chunk ? [
           <ChunkHead key={`chunk${r.chunk}`} c={r.chunk} s={stats.get(r.chunk)!} current={current} />,
           <Row key={r.id} rec={r} open={r.id === openId} />,
         ] : <Row key={r.id} rec={r} open={r.id === openId} />))}

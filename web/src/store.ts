@@ -14,7 +14,7 @@ import {
   type Run,
   type Source,
 } from "./engine/api";
-import { recById, recs, rememberOpen, useRecs } from "./engine/recordings";
+import { recById, recs, rememberOpen, shown, useRecs } from "./engine/recordings";
 import type { SpecMeta, SpecParams } from "./lib/geometry";
 import { prefs, rememberView, savePrefs } from "./prefs";
 import { view } from "./stage/view";
@@ -536,11 +536,14 @@ export function saveView() {
   if (url && (!was || was.some((v, i) => v !== now[i]))) rememberView(url, now);
 }
 
-/** Opens the previous or next recording on the page. */
+/** Opens the previous or next recording in the list (only those with calls, if it shows only
+ *  those). */
 export function stepRec(dir: 1 | -1) {
-  const list = recs().recs;
+  const { recs: list, withCalls } = recs();
   const i = list.findIndex((r) => r.id === app().source?.sid);
-  const next = list[i + dir];
+  let j = i < 0 && dir < 0 ? list.length : i;
+  do j += dir; while (list[j] && !shown(list[j], withCalls));
+  const next = list[j];
   if (!next) return toast(list.length > 1 ? "No more recordings that way" : "Add more recordings to step through them");
   void openRec(next.id);
 }

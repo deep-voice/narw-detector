@@ -65,6 +65,8 @@ interface RecsState {
   skipped: number;
   /** The Raven the download buttons make tables for. */
   raven: Raven;
+  /** Only recordings with calls are listed, and stepped through. */
+  withCalls: boolean;
   /** The chunk of NOAA's archive under review. */
   chunk: number;
   /** Folders whose recordings were in the list before a reload, which the browser must be
@@ -84,6 +86,7 @@ const EXT: Record<Raven, string> = { pro: ".selections.txt", annotate: ".raventa
 export const useRecs = create<RecsState>(() => ({
   recs: [], model: "loading", modelError: "", config: null, skipped: 0, chunk: 1, locked: [],
   raven: localStorage.getItem("narw-raven") === "annotate" ? "annotate" : "pro",
+  withCalls: localStorage.getItem("narw-with-calls") === "1",
 }));
 export const recs = useRecs.getState;
 const set = useRecs.setState;
@@ -120,6 +123,14 @@ export function downloadTable(r: Rec, review?: string) {
   const { raven } = recs();
   const type = raven === "pro" ? "text/plain" : "application/json";
   download(tableName(r.path, review !== undefined), new Blob([forRaven(raven, r, review ?? r.table!)], { type }));
+}
+
+/** Whether the list shows this recording (withCalls). */
+export const shown = (r: Rec, withCalls: boolean) => !withCalls || (r.calls ?? 0) > 0;
+
+export function setWithCalls(withCalls: boolean) {
+  localStorage.setItem("narw-with-calls", withCalls ? "1" : "0");
+  set({ withCalls });
 }
 
 export function setRaven(raven: Raven) {
