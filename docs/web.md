@@ -23,6 +23,11 @@ jsDelivr CDN.
    list): browse its folders, or paste a `gs://noaa-passive-bioacoustic/...` path, and tick the
    recordings, or *Select the whole folder*. Each one is downloaded in full when its turn to be
    scanned comes (a 4-hour 64 kHz FLAC is about 450 MB). Removing a recording stops its download.
+   Once scanned, a recording from the archive is kept at 2 kHz, as the viewer and the detector
+   read it, in place of the original: a 4-hour recording is then 115 MB (a 15-minute Stellwagen
+   recording, 10 channels at 2 kHz, goes from 36 MB to 7 MB), and it opens in about a second
+   instead of a minute of decoding. The copy holds the samples exactly, so scanning it again gives
+   the same table, and the tables still describe the original file.
 
    A folder can be hundreds of gigabytes, so recordings from the archive go through in chunks of
    up to 2 GB (recordings added later fill the last chunk first). The chunk under review keeps
@@ -31,7 +36,7 @@ jsDelivr CDN.
    chunk* (below the list), or opening a recording in a later chunk, deletes the audio of the
    chunks before it and moves on. Their tables and your verdicts are kept, and a recording whose
    audio was deleted is downloaded again if you open it. At most two chunks, 4 GB, are on disk at
-   once.
+   once, less once they are scanned.
 2. The recordings are listed on the left and scanned one at a time; a recording from NOAA's
    archive is downloaded while the one before it is scanned. Each one shows its progress, then
    its number of upcalls and a download button for its table. *With calls* (above the list)

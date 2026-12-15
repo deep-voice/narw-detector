@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chunksOf, download, folderOf, list } from "./noaa";
+import { chunksOf, download, folderOf, list, wav2k } from "./noaa";
+import { openAudio } from "./pipeline.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -29,6 +30,23 @@ describe("chunksOf", () => {
     const of = chunksOf(new Array(4616).fill(36e6), 2e9);
     expect(of.filter((c) => c === 0)).toHaveLength(55);
     expect(of[of.length - 1]).toBe(Math.ceil(4616 / 55) - 1);
+  });
+});
+
+/** What pipeline.js openAudio gives for a WAV file. */
+interface Opened {
+  sampleRate: number;
+  frames: number;
+  format: { type: string; encoding: string };
+  read: (lo: number, hi: number) => Promise<Float64Array>;
+}
+
+describe("wav2k", () => {
+  it("reads back as the same samples, at 2 kHz, mono", async () => {
+    const x = Float32Array.from([0, 0.5, -0.25, 1e-7, -1, 0.123456789]);
+    const audio = (await openAudio(wav2k(x))) as unknown as Opened;
+    expect([audio.sampleRate, audio.frames, audio.format.type, audio.format.encoding]).toEqual([2000, 6, "WAV", "float"]);
+    expect(Array.from(await audio.read(0, 6))).toEqual(Array.from(x));
   });
 });
 

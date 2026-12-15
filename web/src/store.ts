@@ -262,7 +262,12 @@ export async function openRec(id: string) {
     const file = await fileOf(id);
     if (opening !== id) return;
     set({ busy: `Reading ${name}` });
-    const source = await api.open(id, file);
+    const source = await api.open(id, file).catch((e) => {
+      // Its file was swapped for its 2 kHz copy while being read (recordings.reduce): read that.
+      const now = recById(id)?.file;
+      if (opening === id && now && now !== file) return api.open(id, now);
+      throw e;
+    });
     if (recById(id) === undefined || opening !== id) return;
     view.reset(source.duration, source.sr / 2);
     // Back where this recording was left, if it was open before.

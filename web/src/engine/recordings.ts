@@ -2,7 +2,8 @@
 import { create } from "zustand";
 import { RECORDING } from "../lib/formats";
 import {
-  ARCHIVE_URL, CHUNK_BYTES, chunksOf, download as fetchArchived, forget, keep, kept, keepOnly, keptName, type ArchiveFile,
+  ARCHIVE_URL, CHUNK_BYTES, chunksOf, download as fetchArchived, forget, keep, keep2k, kept, keepOnly, keptName,
+  type ArchiveFile,
 } from "./noaa";
 import { workbenchTable } from "./pipeline.js";
 import { saveSession, savedScans, saveScan, type Session } from "./scans";
@@ -48,7 +49,7 @@ export interface Rec extends Omit<Entry, "file"> {
   /** narw-detect's selection table. */
   table?: string;
   /** Raven Workbench's description of the file's audio, for its .raventable. */
-  format?: object;
+  format?: { sampleRate: number };
   /** The channel read, from 1: the first with sound (pipeline.js openAudio). */
   channel?: number;
   calls?: number;
@@ -192,9 +193,17 @@ function next() {
   if (down) void fetchRec(down.id, down.archived!);
 }
 
+/** A recording from NOAA's archive comes back from its scan at 2 kHz too, to be kept in place of
+ *  the original (reduce); scanned again from that copy, it keeps the original's channel and
+ *  format in its tables. */
 function scan(id: string, file: File) {
+  const r = recById(id)!;
+  const copy = r.archived !== undefined && file.size !== r.archived.size;
   update(id, { state: "scanning", progress: 0 });
-  worker.postMessage({ type: "scan", id, file });
+  worker.postMessage({
+    type: "scan", id, file, keep2k: r.archived !== undefined && !copy,
+    original: copy ? { format: r.format, channel: r.channel } : undefined,
+  });
 }
 
 /** Stops the download under way, when its recording is removed. */
@@ -235,9 +244,20 @@ worker.onmessage = ({ data }) => {
     update(data.id, { state: "failed", error: data.message });
   }
   letGo(data.id);
+  if (data.audio2k && recById(data.id)?.file) void reduce(data.id, data.audio2k);
   scanning = null;
   next();
 };
+
+/** Keeps the scanned recording at 2 kHz in place of its original (noaa.keep2k). */
+async function reduce(id: string, audio2k: Float32Array<ArrayBuffer>) {
+  const f = recById(id)!.archived!;
+  const file = await keep2k(f, audio2k).catch(() => null);
+  if (!file) return; // the original stays
+  const r = recById(id);
+  if (r?.file && r.chunk! >= recs().chunk) update(id, { file });
+  else void forget(f); // removed, or its chunk let go, meanwhile
+}
 
 /** A recording from a chunk before the one under review lets its file go once it is scanned.
  *  Opening it later downloads it again (fileOf). */

@@ -127,25 +127,73 @@ export async function keep(f: ArchiveFile, onProgress: (p: number) => void, sign
   }
 }
 
-/** The recording, if it is on disk whole. */
+/** Its 2 kHz copy's name on disk (keep2k). */
+const copyName = (f: ArchiveFile) => `${keptName(f)}.2k`;
+
+/** The recording on disk: its 2 kHz copy if it was scanned, else the original if it is whole. */
 export async function kept(f: ArchiveFile) {
   if (!canKeep) return null;
+  const dir = await keptDir();
+  const read = async (name: string) => (await dir.getFileHandle(name)).getFile();
   try {
-    const file = await (await (await keptDir()).getFileHandle(keptName(f))).getFile();
-    return file.size === f.size ? file : null;
+    return await read(copyName(f));
   } catch {
-    return null;
+    try {
+      const file = await read(keptName(f));
+      return file.size === f.size ? file : null;
+    } catch {
+      return null;
+    }
   }
 }
 
-/** Deletes the recording from disk. */
-export async function forget(f: ArchiveFile) {
-  if (canKeep) await (await keptDir()).removeEntry(keptName(f)).catch(() => {});
+/** A mono WAV file of 32-bit floats at 2 kHz: the samples exactly as the detector and the viewer
+ *  read them. */
+export function wav2k(x: Float32Array<ArrayBuffer>) {
+  const head = new DataView(new ArrayBuffer(44));
+  const text = (at: number, s: string) => [...s].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
+  text(0, "RIFF");
+  head.setUint32(4, 36 + 4 * x.length, true);
+  text(8, "WAVEfmt ");
+  head.setUint32(16, 16, true);
+  head.setUint16(20, 3, true); // IEEE float
+  head.setUint16(22, 1, true);
+  head.setUint32(24, 2000, true);
+  head.setUint32(28, 2000 * 4, true);
+  head.setUint16(32, 4, true);
+  head.setUint16(34, 32, true);
+  text(36, "data");
+  head.setUint32(40, 4 * x.length, true);
+  return new Blob([head, x], { type: "audio/wav" });
 }
 
-/** Deletes every recording on disk but these (by keptName). */
+/** After its scan, the recording is kept at 2 kHz in place of the original (x, from the scan):
+ *  a fraction of the size, and read for the viewer without decoding or resampling. On disk, the
+ *  original is deleted once the copy is whole. */
+export async function keep2k(f: ArchiveFile, x: Float32Array<ArrayBuffer>) {
+  const wav = wav2k(x);
+  if (!canKeep) return new File([wav], `${f.name.slice(f.name.lastIndexOf("/") + 1)}.2k.wav`);
+  const dir = await keptDir();
+  const handle = await dir.getFileHandle(copyName(f), { create: true });
+  const out = await handle.createWritable();
+  await out.write(wav);
+  await out.close();
+  await dir.removeEntry(keptName(f)).catch(() => {});
+  return handle.getFile();
+}
+
+/** Deletes the recording from disk, the original and the copy. */
+export async function forget(f: ArchiveFile) {
+  if (!canKeep) return;
+  const dir = await keptDir();
+  for (const name of [keptName(f), copyName(f)]) await dir.removeEntry(name).catch(() => {});
+}
+
+/** Deletes every recording on disk but these (by keptName), with their copies. */
 export async function keepOnly(names: Set<string>) {
   if (!canKeep) return;
   const dir = await keptDir();
-  for await (const name of dir.keys()) if (!names.has(name)) await dir.removeEntry(name).catch(() => {});
+  for await (const name of dir.keys()) {
+    if (!names.has(name.replace(/\.2k$/, ""))) await dir.removeEntry(name).catch(() => {});
+  }
 }

@@ -380,9 +380,10 @@ export function merge(events) {
 /** One recording's merged events, every one at or above the floor (scan.scan_events).
  *  runWindow(Float32Array of one window) resolves to its frame probabilities, and is called on
  *  the windows in order; onOpen(samples at 2 kHz) is called once the file is open, and
- *  onProgress(windows done, windows in all) after each window. */
+ *  onProgress(windows done, windows in all) after each window. With keep2k, the recording at
+ *  2 kHz comes back too, as `audio2k`. */
 export async function scanRecording(blob, cfg, runWindow, onProgress = () => {},
-                                    onOpen = () => {}) {
+                                    onOpen = () => {}, keep2k = false) {
   const hop = Math.round(cfg.hop_s * cfg.sample_rate);
   if (Math.round(cfg.window_s * cfg.sample_rate) !== 2 * hop) {
     throw new Error("the scan assumes a window of two hops");
@@ -391,9 +392,17 @@ export async function scanRecording(blob, cfg, runWindow, onProgress = () => {},
   onOpen(source.length);
   const starts = windowStarts(source.length, cfg);
   const events = [];
-  let prev = await source.block(0);
+  const audio2k = keep2k ? new Float32Array(source.length) : null;
+  const read = async (b) => {
+    const block = await source.block(b);
+    if (audio2k && b * hop < source.length) {
+      audio2k.set(block.subarray(0, Math.min(hop, source.length - b * hop)), b * hop);
+    }
+    return block;
+  };
+  let prev = await read(0);
   for (let w = 0; w < starts.length; w++) {
-    const next = await source.block(w + 1);
+    const next = await read(w + 1);
     const win = new Float32Array(2 * hop);
     win.set(prev, 0);
     win.set(next, hop);
@@ -404,7 +413,7 @@ export async function scanRecording(blob, cfg, runWindow, onProgress = () => {},
     onProgress(w + 1, starts.length);
   }
   return { events: merge(events), sampleRate: source.audio.sampleRate, samples2k: source.length,
-           format: workbenchFormat(source.audio), channel: source.audio.channel + 1 };
+           format: workbenchFormat(source.audio), channel: source.audio.channel + 1, audio2k };
 }
 
 /** scan.detections: the merged events whose confidence reaches tau. */

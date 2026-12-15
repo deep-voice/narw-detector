@@ -9,7 +9,7 @@ export interface Scan {
   events: Event[];
   trace: { dt: number; values: number[] };
   table: string;
-  format: object;
+  format: { sampleRate: number };
   channel: number;
   calls: number;
   duration: number;

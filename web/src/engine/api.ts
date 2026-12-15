@@ -202,7 +202,8 @@ export const api = {
   open: async (sid: string, file: File): Promise<Source> => {
     const rec = recOf(sid);
     const opened = await call<Omit<Source, "sid" | "url" | "name">>("open", { sid, file });
-    return { sid, url: fileKey(rec), name: rec.path, ...opened };
+    // A recording from the archive may be read from its 2 kHz copy: its own rate is the scan's.
+    return { sid, url: fileKey(rec), name: rec.path, ...opened, original_sr: rec.format?.sampleRate ?? opened.original_sr };
   },
   meta: (sid: string, spec: SpecParams) => call<SpecMeta>("meta", { sid, spec }),
   levels: (sid: string, spec: SpecParams) => call<Levels>("levels", { sid, spec }),
