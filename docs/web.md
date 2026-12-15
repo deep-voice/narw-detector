@@ -70,7 +70,9 @@ the line under it, and the strip at the bottom has a picture of each detection.
   label it. Drag on the spectrogram to mark a call the model missed, or double-click a call to
   box it from its energy.
 - `Space` plays the selection, or from the cursor. Playback is 4 times faster by default, which
-  raises the pitch: an upcall at 100–200 Hz is hard to hear at its own pitch.
+  raises the pitch: an upcall at 100–200 Hz is hard to hear at its own pitch. Its volume is set
+  from each recording's own level, since recorders differ by 25 dB and more; the slider beside
+  the clock makes it louder or quieter.
 - The *Models* tab has a threshold slider. It only changes which detections are shown: below the
   model's operating point (0.5926) it shows weaker events too, down to 0.4.
 - *Reviewed table* (top right) downloads a table of the detections above the threshold, every
@@ -79,7 +81,8 @@ the line under it, and the strip at the bottom has a picture of each detection.
   label. It is `<recording>.reviewed.selections.txt` or `<recording>.reviewed.raventable`, as
   *Tables for* is set; the ZIP file and *Save tables in the folder* give both.
 - The *Display* tab sets the spectrogram's brightness and contrast (or drag the levels
-  histogram), its colors and its FFT. `L` levels it automatically.
+  histogram), its colors and its FFT. `L` levels it automatically, from the noise floor; stretches
+  of digital silence (samples that do not change) are left out.
 - The *Call* tab measures the selected box: its peak frequency, its sweep (the median slope of
   its frequency contour, in Hz/s) and how far its peak is above the noise.
 - `?` lists every key, and `⌘K` (`Ctrl+K`) searches every action.

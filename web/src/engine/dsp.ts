@@ -234,19 +234,27 @@ function median(values: Float32Array) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-/** Where the noise floor sits, from base frames sampled evenly across the recording. */
+/** A frame whose samples are all equal: digital silence, as a recorder writes in a gap or on a
+ *  channel with nothing connected. */
+function constant(x: Float32Array, at: number, n: number) {
+  for (let k = 1; k < n; k++) if (x[at + k] !== x[at]) return false;
+  return true;
+}
+
+/** Where the noise floor sits, from base frames sampled evenly across the recording. Frames of
+ *  digital silence are left out: they say nothing about the noise, and a recording with long
+ *  stretches of them would be exposed for the silence (unless it is nothing but silence). */
 export function levelsOf(x: Float32Array, stft: Stft) {
   const frames = nFrames(x.length, stft.spec);
   if (!frames) throw new Error("the recording is shorter than one spectrogram window");
   const starts = windowStarts(frames);
   const counts = starts.map((a) => Math.min(WINDOW_FRAMES, frames - a));
-  const n = counts.reduce((a, b) => a + b, 0);
+  const sampled = starts.flatMap((a, i) => Array.from({ length: counts[i] }, (_, j) => a + j));
+  const sound = sampled.filter((f) => !constant(x, f * stft.spec.hop, stft.spec.nfft));
+  const kept = sound.length ? sound : sampled;
+  const n = kept.length;
   const db = new Float32Array(stft.bins * n);
-  let col = 0;
-  starts.forEach((a, i) => {
-    stft.frames(x, a, counts[i], db, n, col);
-    col += counts[i];
-  });
+  kept.forEach((f, col) => stft.frames(x, f, 1, db, n, col));
   const sorted = Float32Array.from(db).sort();
   const percentiles = Object.fromEntries(PERCENTILES.map(([k, q]) => [k, percentile(sorted, q)]));
   const hist = new Array(HIST.bins).fill(0);
@@ -257,6 +265,21 @@ export function levelsOf(x: Float32Array, stft: Stft) {
   const binMedian = Array.from({ length: stft.bins }, (_, b) => median(db.subarray(b * n, (b + 1) * n)));
   return { floor_db: percentiles.p50, percentiles,
            hist: { lo: HIST.lo, step: HIST.step, counts: hist }, bin_median: binMedian };
+}
+
+/** How loud the recording usually is: the median, over its seconds, of each second's RMS in
+ *  dBFS. Seconds of digital silence are left out; null if there is nothing else. Playback is set
+ *  from it, because recorders differ by 25 dB and more. */
+export function loudnessDb(x: Float32Array, sr: number): number | null {
+  const rms: number[] = [];
+  for (let at = 0; at + sr <= x.length; at += sr) {
+    if (constant(x, at, sr)) continue;
+    let s = 0;
+    for (let k = at; k < at + sr; k++) s += x[k] * x[k];
+    rms.push(Math.sqrt(s / sr));
+  }
+  if (!rms.length) return null;
+  return 20 * Math.log10(median(Float32Array.from(rms)));
 }
 
 // ---------------------------------------------------------------- waveform (wave.py)

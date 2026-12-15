@@ -921,7 +921,7 @@ export class Controller {
 /** Space: stop, or play the selection, or play from the cursor. */
 export function togglePlay() {
   const s = app();
-  if (playTime() !== null) {
+  if (s.playing) {
     const t = stop();
     if (t !== null) view.cursor = clamp(t, 0, view.duration);
     view.dirty = true;

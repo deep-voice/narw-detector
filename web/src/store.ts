@@ -65,7 +65,7 @@ export interface AppState {
   tab: "call" | "view" | "models";
   filter: "all" | "new" | "dis";
   speed: number;
-  gainDb: number;
+  louderDb: number;
   solo: boolean;
   playing: boolean;
   gallery: boolean;
@@ -99,7 +99,7 @@ export const useApp = create<AppState>(() => ({
   tab: "view",
   filter: "all",
   speed: prefs.speed,
-  gainDb: prefs.gainDb,
+  louderDb: prefs.louderDb,
   solo: false,
   playing: false,
   gallery: false,
@@ -302,8 +302,8 @@ export function setDisp(patch: Partial<AppState["disp"]>) {
   set((s) => ({ disp: { ...s.disp, ...patch } }));
 }
 export const setLay = (patch: Partial<AppState["lay"]>) => set((s) => ({ lay: { ...s.lay, ...patch } }));
-export function setPlayback(patch: Partial<Pick<AppState, "speed" | "gainDb" | "solo">>) {
-  savePrefs({ speed: patch.speed ?? app().speed, gainDb: patch.gainDb ?? app().gainDb });
+export function setPlayback(patch: Partial<Pick<AppState, "speed" | "louderDb" | "solo">>) {
+  savePrefs({ speed: patch.speed ?? app().speed, louderDb: patch.louderDb ?? app().louderDb });
   set(patch);
 }
 

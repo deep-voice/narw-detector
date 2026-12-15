@@ -7,7 +7,7 @@
 // what to compute; the answers go to stdout as JSON, in the same order.
 import { readFileSync } from "node:fs";
 
-import { envelope, halves, leafTile, levelsOf, pairMax, Stft, waveBase } from "../src/engine/dsp.ts";
+import { envelope, halves, leafTile, levelsOf, loudnessDb, pairMax, Stft, waveBase } from "../src/engine/dsp.ts";
 import { crop, grow, measure } from "../src/engine/tools.ts";
 
 const SR = 2000;
@@ -23,6 +23,7 @@ console.log(JSON.stringify({
   tiles: ask.tiles.map(([level, index]: number[]) => Array.from(leafTile(x, stft, level, index))),
   pair: Array.from(pairMax(leafTile(x, stft, 0, 0), leafTile(x, stft, 0, 1), stft.bins)),
   levels,
+  loudness: loudnessDb(x, SR),
   crops: ask.crops.map(([t0, t1, f0, f1, w, h, flat]: number[]) =>
     Array.from(crop(x, SR, stft, { t0, t1, f0, f1 }, w, h, flat ? levels.bin_median : undefined))),
   waves: ask.waves.map(([t0, t1, cols]: number[]) => Array.from(envelope(x, base, SR, t0, t1, cols))),

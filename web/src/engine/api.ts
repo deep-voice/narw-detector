@@ -16,6 +16,8 @@ export interface Source {
   channels: number;
   /** The file's own sample rate; the viewer shows it at 2 kHz. */
   original_sr: number;
+  /** How loud it usually is (dsp.loudnessDb), which sets playback; null if it is all silence. */
+  loudness_db: number | null;
 }
 export interface Levels {
   floor_db: number;

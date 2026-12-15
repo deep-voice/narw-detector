@@ -13,14 +13,15 @@ export interface Prefs {
   pad: number;
   cmap: string;
   speed: number;
-  gainDb: number;
+  /** Playback loudness, in dB above where each recording is put (player.ts). */
+  louderDb: number;
   /** Where each recently opened recording was left, oldest first. */
   views: Record<string, ViewRange>;
 }
 
 const VIEWS_KEPT = 50;
 const defaults: Prefs = {
-  nfft: 512, overlap: 0.875, window: "hann", pad: 2, cmap: "magma", speed: 4, gainDb: 50, views: {},
+  nfft: 512, overlap: 0.875, window: "hann", pad: 2, cmap: "magma", speed: 4, louderDb: 0, views: {},
 };
 
 export const prefs: Prefs = { ...defaults };

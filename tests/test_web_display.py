@@ -136,13 +136,23 @@ def test_display_decibels_put_a_full_scale_sine_at_0_db():
     assert frames_db(sine, 0, 10).max() == pytest.approx(0, abs=0.01)
 
 
-def test_display_levels_match_numpy(engine):
-    x, _, got = engine
+def levels_db(x: np.ndarray) -> np.ndarray:
+    """The frames the levels are taken from: 16 windows of 512 frames spread over the recording,
+    or all of a short one, less the frames of digital silence (all samples equal) unless there
+    is nothing else."""
     frames = (len(x) - SPEC["nfft"]) // SPEC["hop"] + 1
-    # 16 windows of 512 frames spread over the recording, or all of a short one.
     starts = (np.arange(0, frames, 512) if frames <= 16 * 512
               else np.linspace(0, frames - 512, 16).round().astype(int))
     db = np.concatenate([frames_db(x, a, min(512, frames - a)) for a in starts], axis=1)
+    index = np.concatenate([np.arange(a, a + min(512, frames - a)) for a in starts])
+    windows = sliding_window_view(x, SPEC["nfft"])[::SPEC["hop"]][index]
+    sound = windows.max(axis=1) != windows.min(axis=1)
+    return db[:, sound] if sound.any() else db
+
+
+def test_display_levels_match_numpy(engine):
+    x, _, got = engine
+    db = levels_db(x)
     lv = got["levels"]
     for name, q in [("p01", 1), ("p50", 50), ("p99", 99), ("p999", 99.9)]:
         assert lv["percentiles"][name] == pytest.approx(np.percentile(db, q), abs=2e-3)
@@ -151,6 +161,45 @@ def test_display_levels_match_numpy(engine):
     counts, _ = np.histogram(np.clip(db, edges[0], edges[-1]), bins=edges)
     assert np.abs(np.array(lv["hist"]["counts"]) - counts).sum() <= 10   # edge values may tip
     np.testing.assert_allclose(lv["bin_median"], np.median(db, axis=1), atol=2e-3)
+
+
+def loudness_db(x: np.ndarray) -> float:
+    """The median over whole seconds of each second's RMS in dBFS, less seconds of digital
+    silence: what playback is set from."""
+    seconds = x[:len(x) // SR * SR].reshape(-1, SR).astype(np.float64)
+    seconds = seconds[seconds.max(axis=1) != seconds.min(axis=1)]
+    return 20 * np.log10(np.median(np.sqrt((seconds ** 2).mean(axis=1))))
+
+
+def test_display_loudness_matches_numpy(engine):
+    x, _, got = engine
+    assert got["loudness"] == pytest.approx(loudness_db(x), abs=1e-3)
+
+
+def test_display_levels_leave_out_digital_silence(tmp_path):
+    """A recording that is two thirds zeros and a constant: its levels are its sound's, not the
+    silence's, so the view is exposed for the sound."""
+    x = recording()
+    quiet = x.copy()
+    quiet[22 * SR:58 * SR] = 0
+    quiet[61 * SR:77 * SR] = 0.01
+    quiet.tofile(tmp_path / "x.f32")
+    ask = {"spec": SPEC, "tiles": [], "crops": [], "waves": [], "grows": [], "measures": [],
+           "halves": []}
+    (tmp_path / "ask.json").write_text(json.dumps(ask))
+    out = subprocess.run([NODE, str(CHECK), str(tmp_path / "x.f32"), str(tmp_path / "ask.json")],
+                         capture_output=True, text=True, check=True).stdout
+    got = json.loads(out)
+    lv = got["levels"]
+    db = levels_db(quiet)
+    assert db.shape[1] < 0.4 * levels_db(x).shape[1]
+    assert lv["floor_db"] == pytest.approx(np.percentile(db, 50), abs=2e-3)
+    np.testing.assert_allclose(lv["bin_median"], np.median(db, axis=1), atol=2e-3)
+    # The noise's floor, give or take what the frames at the silence's edges add.
+    assert lv["floor_db"] == pytest.approx(np.percentile(levels_db(x), 50), abs=1.5)
+    # Playback is set from the sound too: the zeros and the constant are not counted.
+    assert got["loudness"] == pytest.approx(loudness_db(quiet), abs=1e-3)
+    assert got["loudness"] == pytest.approx(loudness_db(x), abs=1.0)
 
 
 def test_display_crops_are_bilinear(engine):

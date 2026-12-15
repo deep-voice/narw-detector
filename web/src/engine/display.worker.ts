@@ -6,7 +6,7 @@
 // or {id, error}, and {progress} while a recording is being read.
 import { Resampler, Source2k } from "./pipeline.js";
 import {
-  binHz, envelope, halves, leafTile, levelsOf, nFrames, pairMax, PAD_DB, Stft, TILE_W, waveBase,
+  binHz, envelope, halves, leafTile, levelsOf, loudnessDb, nFrames, pairMax, PAD_DB, Stft, TILE_W, waveBase,
   type Spec,
 } from "./dsp.ts";
 import { crop, grow, measure, type BoxGeom } from "./tools.ts";
@@ -79,7 +79,7 @@ async function open({ sid, file }: { sid: string; file: File }) {
   }
   rec = { id: sid, x, wave: waveBase(x) };
   return { sr: SR, n_samples: x.length, duration: x.length / SR, channels: 1,
-           original_sr: source.audio.sampleRate };
+           original_sr: source.audio.sampleRate, loudness_db: loudnessDb(x, SR) };
 }
 
 // ---------------------------------------------------------------- tiles

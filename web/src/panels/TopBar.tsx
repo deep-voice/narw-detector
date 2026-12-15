@@ -32,7 +32,7 @@ export const TopBar = forwardRef<HTMLElement>(function TopBar(_, clock) {
   useRecs((s) => s.raven);
   const source = useApp((s) => s.source);
   const speed = useApp((s) => s.speed);
-  const gainDb = useApp((s) => s.gainDb);
+  const louderDb = useApp((s) => s.louderDb);
   const solo = useApp((s) => s.solo);
   const playing = useApp((s) => s.playing);
   const when = source ? fileWhen(source.name) : null;
@@ -82,9 +82,9 @@ export const TopBar = forwardRef<HTMLElement>(function TopBar(_, clock) {
         <button className={`chip${solo ? " on" : ""}`} onClick={toggleSolo} title="Play only the selected call's frequency band (S)">
           Solo band
         </button>
-        <input className="gain" type="range" min={0} max={80} step={1} value={gainDb} aria-label="Playback gain"
-          title={`Playback gain ${gainDb} dB`}
-          onChange={(e) => { setPlayback({ gainDb: +e.target.value }); setGain(+e.target.value); }} />
+        <input className="gain" type="range" min={-30} max={30} step={1} value={louderDb} aria-label="Loudness"
+          title={`Loudness ${louderDb > 0 ? "+" : ""}${louderDb} dB`}
+          onChange={(e) => { setPlayback({ louderDb: +e.target.value }); setGain(); }} />
         <div className="clock">
           <b ref={clock}>0:00.00</b> <span>/ {fmtTime(source?.duration ?? 0)}</span>
         </div>

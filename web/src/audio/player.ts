@@ -1,11 +1,14 @@
 // Playback. Raw samples go into Web Audio buffers at the recording's own scale; loudness is a
-// gain node after them, with a soft clip so a ship passage bends instead of clipping. Speed is a
+// gain node after them, with a soft clip so a ship passage bends instead of clipping. The gain
+// puts the recording's usual second at PLAY_DBFS, whatever the recorder: a SoundTrap file sits
+// near -56 dBFS and a MARU file near -32, and one fixed gain drove the louder into the clip. Speed is a
 // plain playback rate, so it shifts pitch on purpose: 4x lifts a 100-200 Hz upcall into easy
 // hearing.
 import { api, type BoxGeom } from "../engine/api";
-import { app, setPlaying } from "../store";
+import { app, setPlaying, useApp } from "../store";
 
 const CHUNK_S = 20;
+const PLAY_DBFS = -6;
 
 let ctx: AudioContext | null = null;
 let gain: GainNode;
@@ -68,21 +71,40 @@ export function stop() {
   return t;
 }
 
+// Opening a recording takes the open one out of the display worker: what plays of it stops.
+useApp.subscribe((now, before) => {
+  if (now.busy && !before.busy) stop();
+});
+
 /** Play from `from` to `to` (or the end of the recording). `band` solos one frequency band. */
 export async function play(from: number, to?: number, band?: BoxGeom) {
-  const { source, speed, gainDb } = app();
-  if (!source) return;
+  const { source, speed, busy } = app();
+  if (!source || busy) return;
   stop();
   const c = ensure();
   if (c.state === "suspended") await c.resume();
   const mine = ++session;
   const end = Math.min(to ?? source.duration, source.duration);
-  gain.gain.value = 10 ** (gainDb / 20);
+  setGain();
   const dest = band ? bandFilter(c, band, speed) : gain;
-  let when = 0;
   setPlaying(true);
-  for (let t = Math.max(0, from); t < end && mine === session; t += CHUNK_S) {
-    const { rate, data } = await api.pcm(source.sid, t, Math.min(end, t + CHUNK_S));
+  try {
+    await schedule(c, mine, source.sid, Math.max(0, from), end, speed, dest);
+  } catch {
+    // The recording was closed under it: nothing more of it can play.
+    if (mine === session) stop();
+    return;
+  }
+  // Nothing was there to play (from at or past the end): not playing.
+  if (mine === session && !clock) stop();
+}
+
+/** Queues the span's audio chunk by chunk, each a few seconds before the last runs out. */
+async function schedule(c: AudioContext, mine: number, sid: string, from: number, end: number,
+                        speed: number, dest: AudioNode) {
+  let when = 0;
+  for (let t = from; t < end && mine === session; t += CHUNK_S) {
+    const { rate, data } = await api.pcm(sid, t, Math.min(end, t + CHUNK_S));
     if (mine !== session || !data.length) return;
     const buf = c.createBuffer(1, data.length, rate);
     buf.copyToChannel(data, 0);
@@ -109,6 +131,9 @@ export function tick() {
   if (t !== null && clock && t >= clock.end) stop();
 }
 
-export function setGain(db: number) {
-  if (ctx) gain.gain.value = 10 ** (db / 20);
+/** The gain for the open recording at the chosen loudness; a silent one gets none. */
+export function setGain() {
+  const { source, louderDb } = app();
+  if (!ctx || !source) return;
+  gain.gain.value = 10 ** ((PLAY_DBFS - (source.loudness_db ?? PLAY_DBFS) + louderDb) / 20);
 }
