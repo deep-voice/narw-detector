@@ -1,6 +1,6 @@
 // NOAA's passive acoustic archive: its folders, and the recordings in one folder to add to the
 // list. Each recording is downloaded when its turn to be scanned comes (engine/recordings.ts).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addFromArchive } from "../actions";
 import { ARCHIVE_URL, folderOf, list, type ArchiveFile, type Listing } from "../engine/noaa";
 import { RECORDING } from "../lib/formats";
@@ -24,9 +24,14 @@ function ArchiveSheet() {
   const [listing, setListing] = useState<Listing | null>(null);
   const [error, setError] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [listingAll, setListingAll] = useState(false);
+  /** The folder on screen, so a listing that comes back after the user moved on is dropped. */
+  const shown = useRef(folder);
 
   useEffect(() => {
     let live = true;
+    shown.current = folder;
+    setListingAll(false);
     setTyped(ARCHIVE_URL + folder);
     setListing(null);
     setError("");
@@ -47,11 +52,31 @@ function ArchiveSheet() {
     }
   };
 
+  /** Lists the rest of the folder's pages, then ticks every recording in it. */
+  const wholeFolder = async () => {
+    const at = folder;
+    setListingAll(true);
+    try {
+      let l = listing!;
+      while (l.next) {
+        const page = await list(at, l.next);
+        l = { folders: [...l.folders, ...page.folders], files: [...l.files, ...page.files], next: page.next };
+      }
+      if (shown.current !== at) return;
+      setListing(l);
+      setPicked(new Set(l.files.filter((f) => RECORDING.test(f.name)).map((f) => f.name)));
+    } catch (e) {
+      if (shown.current === at) setError(`Could not list the whole folder. ${e instanceof Error ? e.message : e}`);
+    } finally {
+      if (shown.current === at) setListingAll(false);
+    }
+  };
+
   const recordings: ArchiveFile[] = listing?.files.filter((f) => RECORDING.test(f.name)) ?? [];
   const others = (listing?.files.length ?? 0) - recordings.length;
   const chosen = recordings.filter((f) => picked.has(f.name));
   const bytes = chosen.reduce((n, f) => n + f.size, 0);
-  const all = recordings.length > 0 && chosen.length === recordings.length;
+  const all = recordings.length > 0 && chosen.length === recordings.length && !listing?.next;
   const toggle = (name: string) => setPicked((p) => {
     const q = new Set(p);
     if (!q.delete(name)) q.add(name);
@@ -96,13 +121,13 @@ function ArchiveSheet() {
           {others > 0 && <li className="aother">{others} other file{others === 1 ? "" : "s"}, not recordings</li>}
         </ul>
         <div className="afoot">
-          <button className="btn" disabled={!recordings.length}
-            onClick={() => setPicked(all ? new Set() : new Set(recordings.map((f) => f.name)))}>
-            {all ? "Select none" : "Select all"}
+          <button className="btn" disabled={!recordings.length || listingAll}
+            onClick={() => (all ? setPicked(new Set()) : void wholeFolder())}>
+            {listingAll ? "Listing the folder" : all ? "Select none" : "Select the whole folder"}
           </button>
           <span className="note">Downloaded when scanned</span>
           <button className="btn primary" disabled={!chosen.length} onClick={() => addFromArchive(chosen)}>
-            Add {chosen.length || ""} recording{chosen.length === 1 ? "" : "s"}{chosen.length ? ` · ${fmtSize(bytes)}` : ""}
+            Add {chosen.length ? chosen.length.toLocaleString("en-US") : ""} recording{chosen.length === 1 ? "" : "s"}{chosen.length ? ` · ${fmtSize(bytes)}` : ""}
           </button>
         </div>
       </div>

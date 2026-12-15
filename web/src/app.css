@@ -233,7 +233,8 @@ input[type="range"] { width: 100%; accent-color: var(--amber); margin: 0; }
 .radd { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 2px 0; padding: 10px; border: 1.5px dashed var(--line-2); border-radius: 10px; }
 .radd .btn { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .radd .btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.rrow { display: flex; align-items: center; border-radius: 8px; min-width: 0; }
+.rrow { display: flex; align-items: center; border-radius: 8px; min-width: 0;
+  content-visibility: auto; contain-intrinsic-size: auto 44px; }
 .rrow:hover { background: var(--ink-2); }
 .rrow.on { background: var(--ink-3); box-shadow: inset 2px 0 0 var(--aqua); }
 .rrow .ib { width: 26px; height: 26px; opacity: 0; } .rrow:hover .ib, .rrow.on .ib { opacity: 1; }

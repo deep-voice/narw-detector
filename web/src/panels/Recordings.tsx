@@ -1,4 +1,5 @@
 // The recordings on the page: the detector's queue, what it found in each, and the tables.
+import { memo } from "react";
 import { pickFiles, saveTables } from "../actions";
 import { fmtTime } from "../lib/geometry";
 import { reviewedTables } from "../engine/api";
@@ -41,7 +42,9 @@ function Status({ rec }: { rec: Rec }) {
   );
 }
 
-function Row({ rec, open }: { rec: Rec; open: boolean }) {
+/** One recording. Memoized: a whole NOAA folder is thousands of rows, and a download's progress
+ *  must not redraw them all. */
+const Row = memo(function Row({ rec, open }: { rec: Rec; open: boolean }) {
   useRecs((s) => s.raven);
   const slash = rec.path.lastIndexOf("/");
   return (
@@ -68,7 +71,7 @@ function Row({ rec, open }: { rec: Rec; open: boolean }) {
       ) : null}
     </div>
   );
-}
+});
 
 export function Recordings() {
   const recs = useRecs((s) => s.recs);

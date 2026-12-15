@@ -168,9 +168,16 @@ worker.onmessage = ({ data }) => {
   } else {
     update(data.id, { state: "failed", error: data.message });
   }
+  letGo(data.id);
   running = null;
   next();
 };
+
+/** A recording from NOAA's archive lets its file go once it is scanned: a whole folder is
+ *  hundreds of gigabytes. Opening it later downloads it again (fileOf). */
+function letGo(id: string) {
+  if (recById(id)?.archived) update(id, { file: undefined });
+}
 
 let counter = 0;
 
@@ -198,8 +205,11 @@ export function addArchived(files: ArchiveFile[]) {
   return fresh;
 }
 
-/** The recording's file. One from NOAA's archive is downloaded first, before the others. */
+/** The recording's file. One from NOAA's archive is downloaded first, before the others, or
+ *  again if it was scanned already. */
 export function fileOf(id: string): Promise<File> {
+  const now = recById(id);
+  if (now?.archived && now.state === "done") return fetchArchived(now.archived, () => {});
   return new Promise((resolve, reject) => {
     const settled = () => {
       const r = recById(id);

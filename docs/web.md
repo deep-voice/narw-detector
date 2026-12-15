@@ -21,8 +21,10 @@ jsDelivr CDN.
 
    Or choose recordings from NOAA's public passive acoustic archive (*NOAA's archive*, below the
    list): browse its folders, or paste a `gs://noaa-passive-bioacoustic/...` path, and tick the
-   recordings. Each one is downloaded in full when its turn to be scanned comes; a 4-hour
-   64 kHz FLAC is about 450 MB. Removing a recording stops its download.
+   recordings, or *Select the whole folder*. Each one is downloaded in full when its turn to be
+   scanned comes (a 4-hour 64 kHz FLAC is about 450 MB) and let go once it is scanned, so a
+   folder of hundreds of gigabytes does not fill the disk; opening it later downloads it again.
+   Removing a recording stops its download.
 2. The recordings are listed on the left and processed one at a time. Each one shows its
    progress, then its number of upcalls and a download button for its table. *Tables for* (below
    the list) chooses which Raven that button makes the table for. A file that cannot
