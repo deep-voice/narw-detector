@@ -81,6 +81,7 @@ export function Help() {
             <li><kbd>A</kbd> accept, <kbd>X</kbd> reject, <kbd>1</kbd>–<kbd>8</kbd> label</li>
             <li>Drag to mark a missed call</li>
             <li>Reviewed table: top right. Reviews are saved in this browser.</li>
+            <li>Something wrong? <button className="link" onClick={() => ui({ help: false, report: true })}>Report a bug</button></li>
           </ol>
         </div>
         <div className="keys">

@@ -4,7 +4,8 @@ import { pickFiles, saveTables } from "../actions";
 import { fmtTime } from "../lib/geometry";
 import { reviewedTables } from "../engine/api";
 import {
-  downloadAll, downloadTable, remove, reviewChunk, setRaven, setWithCalls, shown, tableName, useRecs, type Rec,
+  callsOf, downloadAll, downloadTable, remove, reviewChunk, setRaven, setWithCalls, shown, tableName, tauNow, useRecs,
+  type Rec,
 } from "../engine/recordings";
 import { unlock } from "../engine/session";
 import { flushReview, openRec, ui, useApp } from "../store";
@@ -24,6 +25,7 @@ export function ModelStatus() {
 }
 
 function Status({ rec }: { rec: Rec }) {
+  const tau = useRecs(tauNow);
   if (rec.state === "failed") return <span className="rs bad" title={rec.error}>{rec.error}</span>;
   if (rec.state === "waiting") {
     if (rec.archived && rec.file) return <span className="rs">Downloaded, waiting</span>;
@@ -38,9 +40,10 @@ function Status({ rec }: { rec: Rec }) {
       </span>
     );
   }
+  const calls = callsOf(rec, tau);
   return (
     <span className="rs">
-      <b className={`num${rec.calls ? " hit" : ""}`}>{rec.calls}</b> call{rec.calls === 1 ? "" : "s"}
+      <b className={`num${calls ? " hit" : ""}`}>{calls}</b> call{calls === 1 ? "" : "s"}
       <span className="num"> · {fmtTime(rec.duration ?? 0, 0)}</span>
     </span>
   );
@@ -125,7 +128,8 @@ function LockedFolders() {
 export function Recordings() {
   const recs = useRecs((s) => s.recs);
   const withCalls = useRecs((s) => s.withCalls);
-  const rows = recs.filter((r) => shown(r, withCalls));
+  const tau = useRecs(tauNow);
+  const rows = recs.filter((r) => shown(r, withCalls, tau));
   const current = useRecs((s) => s.chunk);
   const stats = chunkStats(recs);
   const last = Math.max(0, ...stats.keys());
@@ -137,7 +141,7 @@ export function Recordings() {
   const skipped = useRecs((s) => s.skipped);
   const openId = useApp((s) => s.source?.sid);
   const done = recs.filter((r) => r.state === "done");
-  const calls = done.reduce((n, r) => n + (r.calls ?? 0), 0);
+  const calls = done.reduce((n, r) => n + callsOf(r, tau), 0);
   const savable = done.some((r) => r.root);
   const raven = useRecs((s) => s.raven);
   return (

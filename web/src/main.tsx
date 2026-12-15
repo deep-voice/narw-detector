@@ -5,7 +5,11 @@ import "@fontsource/jetbrains-mono/500.css";
 import "@fontsource/jetbrains-mono/600.css";
 import { createRoot } from "react-dom/client";
 import "./app.css";
+import { noteErrors } from "./engine/report";
 import { loadPrefs } from "./prefs";
+
+// A bug report lists the page's last errors (engine/report.ts).
+noteErrors();
 
 /** ONNX Runtime uses several threads only on a cross-origin isolated page. A static host such as
  *  GitHub Pages cannot send the two headers that make one, so a service worker (public/sw.js) adds

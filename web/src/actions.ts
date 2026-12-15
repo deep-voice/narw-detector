@@ -163,6 +163,7 @@ export function commands(): Command[] {
     { name: "Download the reviewed Raven table", run: () => void exportRaven() },
     { name: "Undo", key: "⌘Z", run: undo },
     { name: "Keyboard shortcuts", key: "?", run: () => ui({ help: true }) },
+    { name: "Report a bug", run: () => ui({ report: true }) },
   ];
 }
 

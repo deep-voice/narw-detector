@@ -443,8 +443,8 @@ function ModelsTab() {
             onChange={(e) => setTau(prim.id, +e.target.value)} />
           <div className={`note${off ? " off" : ""}`}>
             {off
-              ? `Display only. The tables use ${prim.threshold.toFixed(2)}.`
-              : "The model's operating point."}
+              ? `The tables and call counts use it too. The model's operating point is ${prim.threshold.toFixed(2)}.`
+              : "The model's operating point. The tables and call counts use it."}
           </div>
           <div className="bar">
             {above.length > 0 && (

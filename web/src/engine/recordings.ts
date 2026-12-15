@@ -5,7 +5,7 @@ import {
   ARCHIVE_URL, CHUNK_BYTES, chunksOf, download as fetchArchived, forget, keep, keep2k, kept, keepOnly, keptName,
   type ArchiveFile,
 } from "./noaa";
-import { workbenchTable } from "./pipeline.js";
+import { detections, selectionTable, workbenchTable } from "./pipeline.js";
 import { saveSession, savedScans, saveScan, type Session } from "./scans";
 import { zipBlob } from "./zip.js";
 
@@ -68,6 +68,9 @@ interface RecsState {
   raven: Raven;
   /** Only recordings with calls are listed, and stepped through. */
   withCalls: boolean;
+  /** The threshold chosen in the viewer, for the tables and the call counts too; null for the
+   *  model's own (config.tau). */
+  tau: number | null;
   /** The chunk of NOAA's archive under review. */
   chunk: number;
   /** Folders whose recordings were in the list before a reload, which the browser must be
@@ -88,6 +91,7 @@ export const useRecs = create<RecsState>(() => ({
   recs: [], model: "loading", modelError: "", config: null, skipped: 0, chunk: 1, locked: [],
   raven: localStorage.getItem("narw-raven") === "annotate" ? "annotate" : "pro",
   withCalls: localStorage.getItem("narw-with-calls") === "1",
+  tau: localStorage.getItem("narw-tau") === null ? null : Number(localStorage.getItem("narw-tau")),
 }));
 export const recs = useRecs.getState;
 const set = useRecs.setState;
@@ -105,7 +109,7 @@ export const fileKey = (r: Rec) =>
  *  the table with the real path. */
 export function tablesOf(r: Rec, review?: string) {
   const stem = r.path.replace(/\.[^./]*$/, "");
-  const kinds: [string, string][] = [["", r.table!], ...(review ? [[".reviewed", review] as [string, string]] : [])];
+  const kinds: [string, string][] = [["", tableOf(r)], ...(review ? [[".reviewed", review] as [string, string]] : [])];
   return kinds.flatMap(([kind, text]) => (["pro", "annotate"] as const).map((raven) => (
     { path: `${stem}${kind}${EXT[raven]}`, text: forRaven(raven, r, text) })));
 }
@@ -123,11 +127,33 @@ export const tableName = (path: string, reviewed = false) =>
 export function downloadTable(r: Rec, review?: string) {
   const { raven } = recs();
   const type = raven === "pro" ? "text/plain" : "application/json";
-  download(tableName(r.path, review !== undefined), new Blob([forRaven(raven, r, review ?? r.table!)], { type }));
+  download(tableName(r.path, review !== undefined), new Blob([forRaven(raven, r, review ?? tableOf(r))], { type }));
 }
 
-/** Whether the list shows this recording (withCalls). */
-export const shown = (r: Rec, withCalls: boolean) => !withCalls || (r.calls ?? 0) > 0;
+/** The threshold the tables and call counts use: the viewer's, else the model's. */
+export const tauNow = (s: RecsState = recs()) => s.tau ?? s.config?.tau ?? 0.5;
+
+/** A scanned recording's calls at the threshold. */
+export const callsOf = (r: Rec, tau: number) => r.events!.filter((e) => e[2] >= tau).length;
+
+/** narw-detect's selection table of a scanned recording, at the threshold: the scan's own table
+ *  at the model's. */
+export function tableOf(r: Rec) {
+  const { config } = recs();
+  const tau = tauNow();
+  return tau === config!.tau ? r.table! : selectionTable(detections(r.events!, tau), config, r.channel);
+}
+
+export function setThreshold(tau: number) {
+  const own = tau === recs().config?.tau;
+  if (own) localStorage.removeItem("narw-tau");
+  else localStorage.setItem("narw-tau", String(tau));
+  set({ tau: own ? null : tau });
+}
+
+/** Whether the list shows this recording (withCalls): with it, only those with calls at tau. */
+export const shown = (r: Rec, withCalls: boolean, tau: number) =>
+  !withCalls || (r.state === "done" && callsOf(r, tau) > 0);
 
 export function setWithCalls(withCalls: boolean) {
   localStorage.setItem("narw-with-calls", withCalls ? "1" : "0");

@@ -6,6 +6,7 @@ import { Inspector } from "./panels/Inspector";
 import { Landing } from "./panels/Landing";
 import { Archive } from "./panels/Archive";
 import { Help, Palette, Toast } from "./panels/Overlays";
+import { Report } from "./panels/Report";
 import { Recordings } from "./panels/Recordings";
 import { Strip } from "./panels/Strip";
 import { TopBar } from "./panels/TopBar";
@@ -135,6 +136,7 @@ export function App() {
         <TopBar ref={clock} />
         <Landing dragging={dragging} />
         <Archive />
+        <Report />
         <Toast />
       </div>
     );
@@ -152,6 +154,7 @@ export function App() {
       <Palette />
       <Help />
       <Archive />
+      <Report />
       <Toast />
     </div>
   );

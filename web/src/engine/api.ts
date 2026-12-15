@@ -3,7 +3,7 @@
 // browser.
 import type { SpecMeta, SpecParams } from "../lib/geometry";
 import { pyRepr, pyRound } from "./pipeline.js";
-import { downloadTable, fileKey, recById, scanFirst, tableName, useRecs, type Rec } from "./recordings";
+import { downloadTable, fileKey, recById, scanFirst, tableName, tauNow, useRecs, type Rec } from "./recordings";
 
 export interface Source {
   sid: string;
@@ -166,7 +166,7 @@ function reviewTable(rec: Rec) {
   for (const m of ann.marks) rows.push({ ...m, score: "", status: "accepted", source: "manual", note: m.note });
   for (const d of run?.detections ?? []) {
     const r = ann.reviews[d.id];
-    if (d.score < run!.threshold && !r?.status) continue;
+    if (d.score < tauNow() && !r?.status) continue;
     rows.push({
       t0: r?.t0 ?? d.t0, t1: r?.t1 ?? d.t1, f0: r?.f0 ?? d.f0, f1: r?.f1 ?? d.f1, label: r?.label ?? d.label,
       score: num(d.score, 4), status: r?.status ? STATUS[r.status] : "unreviewed", source: MODEL_ID,

@@ -15,8 +15,9 @@ import {
   type Run,
   type Source,
 } from "./engine/api";
-import { fileOf, recById, recs, rememberOpen, shown, useRecs } from "./engine/recordings";
+import { fileOf, recById, recs, rememberOpen, setThreshold, shown, tauNow, useRecs } from "./engine/recordings";
 import type { SpecMeta, SpecParams } from "./lib/geometry";
+import { note } from "./engine/report";
 import { prefs, rememberView, savePrefs } from "./prefs";
 import { view } from "./stage/view";
 
@@ -72,6 +73,8 @@ export interface AppState {
   gallery: boolean;
   palette: boolean;
   help: boolean;
+  /** The bug report, open (Report.tsx). */
+  report: boolean;
   /** NOAA's archive, open to choose recordings from. */
   archive: boolean;
   toast: { msg: string; n: number };
@@ -91,7 +94,8 @@ export const useApp = create<AppState>(() => ({
   runs: [],
   primary: null,
   hidden: {},
-  taus: {},
+  // The detector's threshold, as chosen before (recordings.ts keeps it for the tables).
+  taus: recs().tau === null ? {} : ({ [MODEL_ID]: recs().tau } as Record<string, number>),
   failed: {},
   job: null,
   ann: { reviews: {}, marks: [] },
@@ -107,6 +111,7 @@ export const useApp = create<AppState>(() => ({
   palette: false,
   help: false,
   archive: false,
+  report: false,
   toast: { msg: "", n: 0 },
   stamps: [],
 }));
@@ -115,6 +120,7 @@ export const app = useApp.getState;
 const set = useApp.setState;
 
 export function toast(msg: string) {
+  note(msg);
   set((s) => ({ toast: { msg, n: s.toast.n + 1 } }));
 }
 
@@ -384,6 +390,7 @@ export async function runModel(model: string, quiet = false) {
 
 export function setTau(model: string, tau: number) {
   set((s) => ({ taus: { ...s.taus, [model]: tau } }));
+  if (model === MODEL_ID) setThreshold(tau);
   const b = selected(app());
   if (b?.below) set({ sel: null });
 }
@@ -565,13 +572,13 @@ export function stepRec(dir: 1 | -1) {
   // From the one being opened, if there is one: each step moves on from the last.
   const i = list.findIndex((r) => r.id === (opening ?? app().source?.sid));
   let j = i < 0 && dir < 0 ? list.length : i;
-  do j += dir; while (list[j] && !shown(list[j], withCalls));
+  do j += dir; while (list[j] && !shown(list[j], withCalls, tauNow()));
   const next = list[j];
   if (!next) return toast(list.length > 1 ? "No more recordings that way" : "Add more recordings to step through them");
   void openRec(next.id);
 }
 
-export const ui = (patch: Partial<Pick<AppState, "tab" | "filter" | "gallery" | "palette" | "help" | "archive" | "primary">>) =>
+export const ui = (patch: Partial<Pick<AppState, "tab" | "filter" | "gallery" | "palette" | "help" | "archive" | "report" | "primary">>) =>
   set(patch);
 export const setHidden = (model: string, hidden: boolean) =>
   set((s) => ({ hidden: { ...s.hidden, [model]: hidden } }));

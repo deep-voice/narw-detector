@@ -95,8 +95,9 @@ the line under it, and the strip at the bottom has a picture of each detection.
   raises the pitch: an upcall at 100–200 Hz is hard to hear at its own pitch. Its volume is set
   from each recording's own level, since recorders differ by 25 dB and more; the slider beside
   the clock makes it louder or quieter.
-- The *Models* tab has a threshold slider. It only changes which detections are shown: below the
-  model's operating point (0.5926) it shows weaker events too, down to 0.4.
+- The *Models* tab has a threshold slider, from 0.4 to 0.99. It sets which detections are shown,
+  and the call counts, the *With calls* filter and every table use it too. The browser remembers
+  it; *Reset* goes back to the model's operating point (0.5926).
 - *Reviewed table* (top right) downloads a table of the detections above the threshold, every
   detection you accepted or rejected, and your marks, with `Score`, `Status` (`accepted`,
   `rejected` or `unreviewed`), `Source` and `Notes` columns. Its `Tags` column holds each one's
@@ -108,6 +109,9 @@ the line under it, and the strip at the bottom has a picture of each detection.
 - The *Call* tab measures the selected box: its peak frequency, its sweep (the median slope of
   its frequency contour, in Hz/s) and how far its peak is above the noise.
 - `?` lists every key, and `⌘K` (`Ctrl+K`) searches every action.
+- *Report a bug* (top right) opens a GitHub issue, or an email, with what the app knows filled
+  in: its version, the browser, the recordings, the last messages it showed and its last errors.
+  A recording from your computer is not named, since an issue is public.
 
 Your review is kept in this browser (its local storage), under the file's name, size and date:
 drop the same file again later and the review is back. Clearing the site's data deletes it.
@@ -119,7 +123,8 @@ They change only the picture: the detector always reads its own spectrogram.
 ## How its results compare with narw-detect
 
 The web app runs `narw-detect`'s steps: the same resampling to 2 kHz (scipy's `resample_poly`), 60 s
-windows at a 30 s hop, event decoding, merging, threshold (0.5926) and table format.
+windows at a 30 s hop, event decoding, merging, threshold (0.5926) and table format. (At another
+threshold set in the *Models* tab, its tables keep only the events at or above it.)
 `tests/test_web.py` checks this: on WAV, FLAC and AIFF files of eleven encodings and sample rates,
 with a stand-in for the network, the app's 2 kHz signal is within 1e-7 of the package's, its
 selection tables are identical, and its Raven Workbench tables hold the same values. FLAC is decoded
