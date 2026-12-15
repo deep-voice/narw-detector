@@ -24,6 +24,7 @@ export function ModelStatus() {
 function Status({ rec }: { rec: Rec }) {
   if (rec.state === "failed") return <span className="rs bad" title={rec.error}>{rec.error}</span>;
   if (rec.state === "waiting") {
+    if (rec.archived && rec.file) return <span className="rs">Downloaded, waiting</span>;
     return <span className="rs">Waiting{rec.archived && <span className="num"> · {fmtSize(rec.archived.size)}</span>}</span>;
   }
   if (rec.state === "scanning" || rec.state === "downloading") {

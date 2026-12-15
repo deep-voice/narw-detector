@@ -31,11 +31,12 @@ jsDelivr CDN.
    deletes the audio of the chunks before it and moves on. Their tables and your verdicts are
    kept, and a recording whose audio was deleted is downloaded again if you open it. At most two
    chunks, 4 GB, are on disk at once.
-2. The recordings are listed on the left and processed one at a time. Each one shows its
-   progress, then its number of upcalls and a download button for its table. *Tables for* (below
-   the list) chooses which Raven that button makes the table for. A file that cannot
-   be read is marked, and the others go on. So is a FLAC file that was cut off (for example, a
-   download that did not finish): the app says how much of it there is.
+2. The recordings are listed on the left and scanned one at a time; a recording from NOAA's
+   archive is downloaded while the one before it is scanned. Each one shows its progress, then
+   its number of upcalls and a download button for its table. *Tables for* (below the list)
+   chooses which Raven that button makes the table for. A file that cannot be read is marked,
+   and the others go on. So is a FLAC file that was cut off (for example, a download that did
+   not finish): the app says how much of it there is.
 3. *Download all (.zip)* gives every table, for both Ravens, in one ZIP file, in the same folders as
    the recordings, with a reviewed table beside each recording you reviewed (see below). In Chrome
    and Edge, recordings added as a folder can instead have their tables written into that folder,

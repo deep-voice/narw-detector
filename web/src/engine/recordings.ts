@@ -134,7 +134,10 @@ function update(id: string, patch: Partial<Rec>) {
 const worker = new Worker(new URL("./detector.worker.js", import.meta.url), { type: "module" });
 worker.postMessage({ type: "init", base: new URL(`${import.meta.env.BASE_URL}model/`, location.href).href });
 
-let running: string | null = null;
+/** One recording is scanned at a time and, meanwhile, the next is downloaded: the model does not
+ *  wait for the network. */
+let scanning: string | null = null;
+let fetching: string | null = null;
 /** Recordings to scan before the others, most wanted first (the one open in the viewer). */
 let first: string[] = [];
 
@@ -149,18 +152,33 @@ function rank(r: Rec, chunk: number) {
   return r.chunk <= chunk + 1 ? 1 + r.chunk - chunk : Infinity;
 }
 
-function next() {
-  if (running || restoring || recs().model !== "ready") return;
+/** The waiting recording, among those `ok` takes, to take next: the most wanted, else by rank. */
+function pick(ok: (r: Rec) => boolean) {
+  const wanted = first.map(recById).find((r) => r?.state === "waiting" && ok(r));
+  if (wanted) return wanted;
   const { chunk } = recs();
-  let rec = first.map(recById).find((r) => r?.state === "waiting");
-  for (const r of rec ? [] : recs().recs) {
-    if (r.state === "waiting" && rank(r, chunk) < (rec ? rank(rec, chunk) : Infinity)) rec = r;
+  let best: Rec | undefined;
+  for (const r of recs().recs) {
+    if (r.state === "waiting" && ok(r) && rank(r, chunk) < (best ? rank(best, chunk) : Infinity)) best = r;
   }
-  if (!rec) return;
-  running = rec.id;
-  first = first.filter((id) => id !== rec.id);
-  if (rec.file) scan(rec.id, rec.file);
-  else void downloadThenScan(rec.id, rec.archived!);
+  return best;
+}
+
+function next() {
+  if (restoring || recs().model !== "ready") return;
+  const rec = scanning ? undefined : pick((r) => r.file !== undefined);
+  if (rec) {
+    scanning = rec.id;
+    first = first.filter((id) => id !== rec.id);
+    scan(rec.id, rec.file!);
+  }
+  if (fetching) return;
+  // One download ahead of the scan: none while a downloaded recording waits for its turn, unless
+  // the one open in the viewer needs it.
+  const wanted = first.map(recById).find((r) => r?.state === "waiting" && !r.file);
+  const ahead = recs().recs.some((r) => r.state === "waiting" && r.archived && r.file);
+  const down = wanted ?? (ahead ? undefined : pick((r) => r.file === undefined));
+  if (down) void fetchRec(down.id, down.archived!);
 }
 
 function scan(id: string, file: File) {
@@ -171,16 +189,18 @@ function scan(id: string, file: File) {
 /** Stops the download under way, when its recording is removed. */
 let stopDownload: AbortController | null = null;
 
-async function downloadThenScan(id: string, archived: ArchiveFile) {
+/** Downloads a recording from NOAA's archive (to disk: noaa.keep); it then waits for its scan. */
+async function fetchRec(id: string, archived: ArchiveFile) {
+  fetching = id;
   update(id, { state: "downloading", progress: 0 });
   stopDownload = new AbortController();
   try {
     const file = (await kept(archived)) ?? (await keep(archived, (progress) => update(id, { progress }), stopDownload.signal));
-    update(id, { file });
-    scan(id, file);
+    if (recById(id)) update(id, { state: "waiting", progress: 0, file });
   } catch (e) {
     if (recById(id)) update(id, { state: "failed", error: `Could not download it. ${e instanceof Error ? e.message : e}` });
-    running = null;
+  } finally {
+    fetching = null;
     next();
   }
 }
@@ -204,7 +224,7 @@ worker.onmessage = ({ data }) => {
     update(data.id, { state: "failed", error: data.message });
   }
   letGo(data.id);
-  running = null;
+  scanning = null;
   next();
 };
 
@@ -221,7 +241,7 @@ function letGo(id: string) {
  *  and reviews stay), and the one after it is scanned ahead. */
 export function reviewChunk(c: number) {
   // The one being scanned keeps its file until it is done (letGo).
-  const gone = recs().recs.filter((r) => r.chunk !== undefined && r.chunk < c && r.file && r.id !== running);
+  const gone = recs().recs.filter((r) => r.chunk !== undefined && r.chunk < c && r.file && r.id !== scanning);
   const ids = new Set(gone.map((r) => r.id));
   set((s) => ({ chunk: c, recs: s.recs.map((r) => (ids.has(r.id) ? { ...r, file: undefined } : r)) }));
   for (const r of gone) void forget(r.archived!);
@@ -335,9 +355,9 @@ export function scanFirst(id: string) {
 
 export function remove(id: string) {
   const r = recById(id);
-  if (running === id && r?.state !== "downloading") return;
+  if (scanning === id) return;
   set((s) => ({ recs: s.recs.filter((x) => x.id !== id) }));
-  if (running === id) stopDownload?.abort();
+  if (fetching === id) stopDownload?.abort();
   else if (r?.archived) void forget(r.archived);
 }
 
