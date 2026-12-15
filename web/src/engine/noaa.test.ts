@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { download, folderOf, list } from "./noaa";
+import { chunksOf, download, folderOf, list } from "./noaa";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -13,6 +13,22 @@ describe("folderOf", () => {
   });
   it("takes a recording's folder", () => {
     expect(folderOf("gs://noaa-passive-bioacoustic/nefsc/audio/x/6081_20220207_182000.flac")).toBe("nefsc/audio/x/");
+  });
+});
+
+describe("chunksOf", () => {
+  it("fills each chunk up to the limit, in order", () => {
+    expect(chunksOf([1, 1, 1, 1, 1], 2)).toEqual([0, 0, 1, 1, 2]);
+    expect(chunksOf([0.5, 1, 0.5, 1], 2)).toEqual([0, 0, 0, 1]);
+  });
+  it("gives a file larger than the limit a chunk of its own", () => {
+    expect(chunksOf([1, 3, 1, 1], 2)).toEqual([0, 1, 2, 2]);
+    expect(chunksOf([3], 2)).toEqual([0]);
+  });
+  it("puts 36 MB recordings 55 to a 2 GB chunk", () => {
+    const of = chunksOf(new Array(4616).fill(36e6), 2e9);
+    expect(of.filter((c) => c === 0)).toHaveLength(55);
+    expect(of[of.length - 1]).toBe(Math.ceil(4616 / 55) - 1);
   });
 });
 

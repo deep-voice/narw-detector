@@ -125,7 +125,7 @@ function ArchiveSheet() {
             onClick={() => (all ? setPicked(new Set()) : void wholeFolder())}>
             {listingAll ? "Listing the folder" : all ? "Select none" : "Select the whole folder"}
           </button>
-          <span className="note">Downloaded when scanned</span>
+          <span className="note">Scanned in 2 GB chunks</span>
           <button className="btn primary" disabled={!chosen.length} onClick={() => addFromArchive(chosen)}>
             Add {chosen.length ? chosen.length.toLocaleString("en-US") : ""} recording{chosen.length === 1 ? "" : "s"}{chosen.length ? ` · ${fmtSize(bytes)}` : ""}
           </button>

@@ -1,9 +1,9 @@
 // The recordings on the page: the detector's queue, what it found in each, and the tables.
-import { memo } from "react";
+import { memo, useEffect, useRef } from "react";
 import { pickFiles, saveTables } from "../actions";
 import { fmtTime } from "../lib/geometry";
 import { reviewedTables } from "../engine/api";
-import { downloadAll, downloadTable, remove, setRaven, tableName, useRecs, type Rec } from "../engine/recordings";
+import { downloadAll, downloadTable, remove, reviewChunk, setRaven, tableName, useRecs, type Rec } from "../engine/recordings";
 import { flushReview, openRec, ui, useApp } from "../store";
 
 /** 405 MB, 1.2 GB. */
@@ -73,8 +73,48 @@ const Row = memo(function Row({ rec, open }: { rec: Rec; open: boolean }) {
   );
 });
 
+interface ChunkStats { n: number; bytes: number; scanned: number }
+
+/** Each chunk of NOAA's archive in the list: its recordings, their size, how many are scanned. */
+function chunkStats(recs: Rec[]) {
+  const stats = new Map<number, ChunkStats>();
+  for (const r of recs) {
+    if (r.chunk === undefined) continue;
+    const s = stats.get(r.chunk) ?? { n: 0, bytes: 0, scanned: 0 };
+    s.n++;
+    s.bytes += r.archived!.size;
+    if (r.state === "done" || r.state === "failed") s.scanned++;
+    stats.set(r.chunk, s);
+  }
+  return stats;
+}
+
+/** Where a chunk stands, beside the one under review. */
+function chunkState(c: number, s: ChunkStats, current: number) {
+  if (c < current) return "audio deleted";
+  if (c > current + 1) return "waits";
+  const scanning = s.scanned < s.n ? `${s.scanned} of ${s.n} scanned` : "scanned";
+  return c === current ? `under review · ${scanning}` : `scanned ahead · ${scanning}`;
+}
+
+function ChunkHead({ c, s, current }: { c: number; s: ChunkStats; current: number }) {
+  return (
+    <div className={`rchunk${c === current ? " on" : ""}`}>
+      <b>Chunk {c}</b> <span className="num">{s.n} · {fmtSize(s.bytes)}</span> <i>{chunkState(c, s, current)}</i>
+    </div>
+  );
+}
+
 export function Recordings() {
   const recs = useRecs((s) => s.recs);
+  const current = useRecs((s) => s.chunk);
+  const stats = chunkStats(recs);
+  const last = Math.max(0, ...stats.keys());
+  const list = useRef<HTMLDivElement>(null);
+  // Moving on to a chunk brings it into view.
+  useEffect(() => {
+    list.current?.querySelector(".rchunk.on")?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [current]);
   const skipped = useRecs((s) => s.skipped);
   const openId = useApp((s) => s.source?.sid);
   const done = recs.filter((r) => r.state === "done");
@@ -87,8 +127,11 @@ export function Recordings() {
         <h3>Recordings <span className="num">{recs.length}</span></h3>
       </div>
       <ModelStatus />
-      <div className="rlist">
-        {recs.map((r) => <Row key={r.id} rec={r} open={r.id === openId} />)}
+      <div className="rlist" ref={list}>
+        {recs.map((r, i) => (r.chunk !== undefined && r.chunk !== recs[i - 1]?.chunk ? [
+          <ChunkHead key={`chunk${r.chunk}`} c={r.chunk} s={stats.get(r.chunk)!} current={current} />,
+          <Row key={r.id} rec={r} open={r.id === openId} />,
+        ] : <Row key={r.id} rec={r} open={r.id === openId} />))}
         {skipped > 0 && <div className="note rskip">{skipped} other audio file{skipped === 1 ? "" : "s"} skipped (not WAV, FLAC or AIFF)</div>}
         <div className="radd">
           <button className="btn" onClick={() => pickFiles()}>
@@ -106,6 +149,15 @@ export function Recordings() {
         </div>
       </div>
       <div className="rfoot">
+        {last > 0 && (
+          <div className="row">
+            <span>Chunk <b className="num">{current}</b> of {last}</span>
+            <button className="btn" disabled={current >= last} onClick={() => reviewChunk(current + 1)}
+              title="Deletes this chunk's audio (its tables and your verdicts are kept), moves on to the next, and scans the one after it">
+              Next chunk
+            </button>
+          </div>
+        )}
         <div className="row">
           <span><b className="num">{done.length}</b> of {recs.length} scanned</span>
           <span><b className="num">{calls}</b> call{calls === 1 ? "" : "s"}</span>

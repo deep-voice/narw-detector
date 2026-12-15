@@ -22,9 +22,18 @@ jsDelivr CDN.
    Or choose recordings from NOAA's public passive acoustic archive (*NOAA's archive*, below the
    list): browse its folders, or paste a `gs://noaa-passive-bioacoustic/...` path, and tick the
    recordings, or *Select the whole folder*. Each one is downloaded in full when its turn to be
-   scanned comes (a 4-hour 64 kHz FLAC is about 450 MB) and let go once it is scanned, so a
-   folder of hundreds of gigabytes does not fill the disk; opening it later downloads it again.
-   Removing a recording stops its download.
+   scanned comes (a 4-hour 64 kHz FLAC is about 450 MB). Removing a recording stops its download.
+
+   A folder can be hundreds of gigabytes, so recordings from the archive go through in chunks of
+   up to 2 GB. The chunk under review keeps its audio, so its recordings open at once, and the
+   next chunk is scanned ahead while you review; later chunks wait. *Next chunk* (below the list),
+   or opening a recording in a later chunk, deletes the audio of the chunks before it and moves
+   on. Their tables and your verdicts are kept, and a recording whose audio was deleted is
+   downloaded again if you open it. At most two chunks' audio, 4 GB, is in the browser at once.
+
+   Every scan is saved in the browser, by recording and model. If the page is closed, add the
+   same recordings or folder again: the scanned ones come back as they were, without a download,
+   and scanning goes on from the first chunk with recordings left.
 2. The recordings are listed on the left and processed one at a time. Each one shows its
    progress, then its number of upcalls and a download button for its table. *Tables for* (below
    the list) chooses which Raven that button makes the table for. A file that cannot

@@ -37,6 +37,25 @@ interface ApiListing {
   nextPageToken?: string;
 }
 
+/** How much of the archive one chunk holds. A whole folder is hundreds of gigabytes: it goes
+ *  through in chunks, and the browser keeps two chunks' audio at most (recordings.ts). */
+export const CHUNK_BYTES = 2e9;
+
+/** Consecutive files grouped into chunks of at most `limit` bytes, a larger file making one of
+ *  its own: each file's chunk, from 0. */
+export function chunksOf(sizes: number[], limit: number) {
+  let chunk = 0;
+  let used = 0;
+  return sizes.map((size) => {
+    if (used > 0 && used + size > limit) {
+      chunk++;
+      used = 0;
+    }
+    used += size;
+    return chunk;
+  });
+}
+
 /** One page of a folder ("nefsc/audio/", or "" for the top): its folders and files. */
 export async function list(prefix: string, pageToken?: string): Promise<Listing> {
   const query = new URLSearchParams({
