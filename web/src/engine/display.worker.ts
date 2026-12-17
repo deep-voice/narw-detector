@@ -144,6 +144,8 @@ function pump() {
   busy = true;
   setTimeout(() => {
     busy = false;
+    // A cancel, or another recording opened, may have taken the last job meanwhile.
+    if (!jobs.length) return;
     const urgent = jobs.findLastIndex((j) => !j.background);
     const k = urgent >= 0 ? urgent : jobs.length - 1;
     const job = jobs[k];

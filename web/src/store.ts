@@ -252,22 +252,31 @@ export function autoLevel() {
   set({ disp: { ...disp, loDb: lo, hiDb: lo + RANGE_DB, auto: true } });
 }
 
-/** The recording being opened, until it is on screen: asking for another one drops it. */
-let opening: string | null = null;
+/** The open under way, until its recording is on screen: asking for another one drops it. Each
+ *  open is its own object, so one dropped for another drops quietly even when the recording asked
+ *  for next is the same one (`]` then `[`). */
+let opening: { id: string } | null = null;
 
 /** Closes the recording on the page (its review is saved first). */
 function closeRec() {
   flushReview();
-  opening = null;
   set({
-    source: null, busy: null, meta: null, levels: null, runs: [], ann: { reviews: {}, marks: [] }, undo: [],
-    sel: null, job: null, failed: {},
+    source: null, meta: null, levels: null, runs: [], ann: { reviews: {}, marks: [] }, undo: [], sel: null,
+    job: null, failed: {},
   });
 }
 
-/** Takes a recording off the list, closing it if it is open. */
+/** Stops opening a recording (openRec drops it). */
+function stopOpening() {
+  opening = null;
+  set({ busy: null });
+}
+
+/** Takes a recording off the list, closing it if it is open or being opened: another one being
+ *  opened goes on. */
 export function removeRec(id: string) {
-  if (app().source?.sid === id || opening === id) closeRec();
+  if (opening?.id === id) stopOpening();
+  if (app().source?.sid === id) closeRec();
   remove(id);
 }
 
@@ -278,6 +287,7 @@ export function clearRecs() {
     + "archive is deleted from this browser. Your reviews are kept, and so are the scans: a recording "
     + "added again opens with its detections, without a new scan.");
   if (!ok) return;
+  stopOpening();
   closeRec();
   clearList();
 }
@@ -285,8 +295,9 @@ export function clearRecs() {
 /** Shows one of the recordings on the page. One the detector has not finished is scanned next,
  *  and its detections appear when the scan is done. */
 export async function openRec(id: string) {
-  if (id === opening) return;
-  opening = id;
+  if (opening?.id === id) return;
+  const me = { id };
+  opening = me;
   flushReview();
   const rec = recById(id);
   const name = rec?.path.slice(rec.path.lastIndexOf("/") + 1);
@@ -295,15 +306,15 @@ export async function openRec(id: string) {
   set({ busy: rec?.file ? `Reading ${name}` : `Downloading ${name} from NOAA's archive` });
   try {
     const file = await fileOf(id);
-    if (opening !== id) return;
+    if (opening !== me) return;
     set({ busy: `Reading ${name}` });
     const source = await api.open(id, file).catch((e) => {
       // Its file was swapped for its 2 kHz copy while being read (recordings.reduce): read that.
       const now = recById(id)?.file;
-      if (opening === id && now && now !== file) return api.open(id, now);
+      if (opening === me && now && now !== file) return api.open(id, now);
       throw e;
     });
-    if (recById(id) === undefined || opening !== id) return;
+    if (recById(id) === undefined || opening !== me) return;
     view.reset(source.duration, source.sr / 2);
     // Back where this recording was left, if it was open before.
     const was = prefs.views[source.url];
@@ -329,9 +340,9 @@ export async function openRec(id: string) {
     if (!runs.length) void runModel(MODEL_ID, true);
   } catch (e) {
     // One dropped for another (opening has moved on) is no error.
-    if (opening === id) fail("Could not open that recording", e);
+    if (opening === me) fail("Could not open that recording", e);
   } finally {
-    if (opening === id) {
+    if (opening === me) {
       opening = null;
       set({ busy: null });
     }
@@ -599,7 +610,7 @@ export function saveView() {
 export function stepRec(dir: 1 | -1) {
   const { recs: list, withCalls } = recs();
   // From the one being opened, if there is one: each step moves on from the last.
-  const i = list.findIndex((r) => r.id === (opening ?? app().source?.sid));
+  const i = list.findIndex((r) => r.id === (opening?.id ?? app().source?.sid));
   let j = i < 0 && dir < 0 ? list.length : i;
   do j += dir; while (list[j] && !shown(list[j], withCalls, tauNow()));
   const next = list[j];
