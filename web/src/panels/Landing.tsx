@@ -29,7 +29,8 @@ export function Landing({ dragging }: { dragging: boolean }) {
       <div className="lcard">
         <div className="lhead">
           <h1>Find right whale upcalls in your recordings</h1>
-          <p>Runs in your browser. Nothing is uploaded.</p>
+          <p>Runs in your browser. Nothing is uploaded.{" "}
+            <button className="link" onClick={() => ui({ help: true })}>How it works</button></p>
         </div>
         <div className={`drop${dragging ? " on" : ""}`}>
           <Upcall />

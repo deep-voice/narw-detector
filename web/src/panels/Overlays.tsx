@@ -68,22 +68,49 @@ function PaletteSheet() {
   );
 }
 
+/** The guide: how the app is used from start to end, then every key. Opened by ? (top right, or
+ *  the key) and from the start page; docs/web.md says the same at length. */
 export function Help() {
   const open = useApp((s) => s.help);
   const keys = useApp((s) => Math.min(s.labels.length, 9));
   if (!open) return null;
   return (
     <div className="veil" onClick={(e) => e.target === e.currentTarget && ui({ help: false })}>
-      <div className="sheet">
+      <div className="sheet guide" role="dialog" aria-label="How to use the detector">
         <div className="howto">
-          <h2>Reviewing</h2>
+          <h2>How it works</h2>
           <ol>
-            <li><kbd>J</kbd> next detection, <kbd>Space</kbd> play</li>
-            <li><kbd>A</kbd> accept, <kbd>X</kbd> reject, <kbd>1</kbd>–<kbd>{keys}</kbd> label</li>
-            <li>Drag to mark a missed call</li>
-            <li>Reviewed table: top right. Reviews are saved in this browser.</li>
-            <li>Something wrong? <button className="link" onClick={() => ui({ help: false, report: true })}>Report a bug</button></li>
+            <li><b>Add recordings.</b> Drop WAV, FLAC or AIFF files, or a folder, anywhere on the page, or
+              choose them, or pick them from NOAA's archive. Nothing is uploaded: it all runs in this browser.</li>
+            <li><b>Let it scan.</b> One recording at a time, about a minute for 4 hours of audio. Each row
+              then shows its number of calls; <i>With calls</i> lists only those with some.</li>
+            <li><b>Review.</b> Click a recording. <kbd>J</kbd> next detection, <kbd>Space</kbd> play,
+              {" "}<kbd>A</kbd> accept, <kbd>X</kbd> reject, <kbd>1</kbd>–<kbd>{keys}</kbd> label. Drag on the
+              spectrogram to mark a call the model missed.</li>
+            <li><b>Download the tables.</b> <i>Reviewed table</i> (top right) for the open recording, or
+              {" "}<i>Download all</i> below the list. Chrome and Edge can save them into your folder.</li>
           </ol>
+        </div>
+        <div className="howto">
+          <h2>The tables</h2>
+          <p>The <b>scan table</b> (a row's download button) has the model's detections at the threshold.
+            The <b>reviewed table</b> adds every detection you judged and every box you drew, each with its
+            label (<i>Tags</i>), <i>Status</i> (accepted, rejected or unreviewed) and note: rejected ones stay,
+            marked rejected. Both come for Raven Pro or Raven Annotate, as <i>Tables for</i> below the list
+            is set.</p>
+        </div>
+        <div className="howto">
+          <h2>Good to know</h2>
+          <ul>
+            <li>The threshold (<i>Models</i> tab) sets which detections count, in the call counts and the
+              tables. <i>Reset</i> goes back to the model's, 0.5926.</li>
+            <li><i>+ Add a label</i> (<i>Call</i> tab) adds a label of your own; the × on a label takes it
+              off the list.</li>
+            <li>Scans and reviews are saved in this browser, and the list comes back after a reload.</li>
+            <li>Slow? A private window runs the model on one core. <i>Report a bug</i> shows it as
+              {" "}<i>Threads</i>.</li>
+            <li>Something wrong? <button className="link" onClick={() => ui({ help: false, report: true })}>Report a bug</button></li>
+          </ul>
         </div>
         <div className="keys">
           <h2>Keyboard</h2>

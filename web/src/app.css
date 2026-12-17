@@ -198,6 +198,11 @@ input[type="range"] { width: 100%; accent-color: var(--amber); margin: 0; }
 .sheet li { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 8px; color: var(--muted); cursor: pointer; }
 .sheet li.on { background: var(--ink-3); color: var(--fg); }
 .sheet.arch { width: min(640px, 100%); }
+.sheet.guide { width: min(620px, 100%); }
+.sheet.guide:has(.howto) { max-height: 84vh; }
+.howto + .howto { padding-top: 14px; }
+.howto ul { list-style: disc; margin: 0; padding: 0 0 0 18px; max-height: none; overflow: visible; }
+.howto b { color: var(--fg); font-weight: 600; }
 .apath { display: flex; align-items: center; gap: 4px; padding-left: 8px; border-bottom: 1px solid var(--line); }
 .apath input { flex: 1; min-width: 0; border: 0; font: 13px var(--font-mono); padding: 14px 12px 14px 4px; }
 .apath .ib:disabled { opacity: .35; }
@@ -216,6 +221,7 @@ input[type="range"] { width: 100%; accent-color: var(--amber); margin: 0; }
 .keys { padding: 16px 18px; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-items: center; }
 .keys h2 { grid-column: 1 / -1; margin: 0 0 4px; font: 600 17px var(--font-display); }
 .keys span { color: var(--muted); }
+.keys kbd { justify-self: start; }
 .sheet:has(.howto) { max-height: 90vh; overflow: auto; }
 .howto p { margin: 0; color: var(--muted); line-height: 1.5; }
 .remail .note { text-align: left; line-height: 1.6; }

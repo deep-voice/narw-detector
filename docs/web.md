@@ -91,7 +91,7 @@ the line under it, and the strip at the bottom has a picture of each detection.
 
 - Scroll to zoom in time (on the Hz axis, or with Shift, in frequency); drag the overview at the
   top to move. `J` and `K` fly to the next and previous detection.
-- `A` accepts the selected detection and `X` rejects it; either moves on to the next. `1`–`8`
+- `A` accepts the selected detection and `X` rejects it; either moves on to the next. `1`–`9`
   label it. Drag on the spectrogram to mark a call the model missed, or double-click a call to
   box it from its energy.
 - `Space` plays the selection, or from the cursor. Playback is twice as fast by default, which
@@ -114,7 +114,8 @@ the line under it, and the strip at the bottom has a picture of each detection.
   `1`–`9` pick from the list (upcall, possible, humpback, fin, gunshot and noise to start), *+ Add
   a label* adds one of your own, and the × on a label (shown on hover) takes it off the list. The
   browser remembers the list; a box keeps its label when the label leaves the list.
-- `?` lists every key, and `⌘K` (`Ctrl+K`) searches every action.
+- `?` (or *How it works* on the start page) opens a short guide and lists every key, and `⌘K`
+  (`Ctrl+K`) searches every action.
 - *Report a bug* (top right) opens a GitHub issue, or an email (in Gmail, in the computer's email
   app, or copied to send from any other), with what the app knows filled in: its version, the
   browser, the recordings, the last messages it showed and its last errors.

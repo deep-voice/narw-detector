@@ -135,6 +135,7 @@ export function App() {
       <div className="shell">
         <TopBar ref={clock} />
         <Landing dragging={dragging} />
+        <Help />
         <Archive />
         <Report />
         <Toast />
