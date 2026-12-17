@@ -28,6 +28,9 @@ export interface Session {
   chunk: number;
   /** The recording open in the viewer, by key. */
   open?: string;
+  /** The 2 kHz copies on disk of the recordings from folders (recordings.copyName); a list saved
+   *  before there were copies has none. */
+  copies?: string[];
 }
 
 const STORE = "scans";

@@ -31,7 +31,7 @@ export async function restoreSession() {
     }
   }
   const asked: Locked[] = [...locked].map(([i, paths]) => ({ root: s.roots[i], paths }));
-  const { fresh, scans } = await restoreList(items, s.chunk, asked, s.open);
+  const { fresh, scans } = await restoreList(items, s.chunk, asked, s.copies ?? [], s.open);
   return { open: fresh.find((r) => fileKey(r) === s.open)?.id, scans };
 }
 

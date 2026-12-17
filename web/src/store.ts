@@ -16,7 +16,7 @@ import {
   type Source,
 } from "./engine/api";
 import {
-  clearList, fileOf, recById, recs, rememberOpen, remove, setThreshold, shown, tauNow, useRecs,
+  clearList, copyFromViewer, fileOf, recById, recs, rememberOpen, remove, setThreshold, shown, tauNow, useRecs,
 } from "./engine/recordings";
 import type { SpecMeta, SpecParams } from "./lib/geometry";
 import { note } from "./engine/report";
@@ -283,9 +283,10 @@ export function removeRec(id: string) {
 /** Takes every recording off the list, after asking. */
 export function clearRecs() {
   const n = recs().recs.length + recs().locked.reduce((k, l) => k + l.paths.length, 0);
-  const ok = confirm(`Remove all ${n} recording${n === 1 ? "" : "s"} from the list? Audio downloaded from NOAA's `
-    + "archive is deleted from this browser. Your reviews are kept, and so are the scans: a recording "
-    + "added again opens with its detections, without a new scan.");
+  const ok = confirm(`Remove all ${n} recording${n === 1 ? "" : "s"} from the list? The audio this browser keeps is `
+    + "deleted: downloads from NOAA's archive and the 2 kHz copies of your recordings (your own files are not "
+    + "touched). Your reviews are kept, and so are the scans: a recording added again opens with its detections, "
+    + "without a new scan.");
   if (!ok) return;
   stopOpening();
   closeRec();
@@ -324,6 +325,7 @@ export async function openRec(id: string) {
     }
     rememberView(source.url, was ?? viewRange());
     rememberOpen(id);
+    void copyFromViewer(id, source.n_samples, () => api.audio(source.sid)).catch(() => {});
     set({
       source, meta: null, levels: null, runs: [], ann: { reviews: {}, marks: [] }, undo: [], sel: null,
       job: null, failed: {},

@@ -218,6 +218,8 @@ export const api = {
   grow: (sid: string, spec: SpecParams, t: number, f: number, rt?: number, rf?: number) =>
     call<BoxGeom | null>("grow", { sid, spec, t, f, rt, rf }),
   measure: (sid: string, spec: SpecParams, g: BoxGeom) => call<Measure>("measure", { sid, spec, g }),
+  /** The whole recording at 2 kHz, as the viewer holds it. */
+  audio: (sid: string) => call<Float32Array<ArrayBuffer>>("audio", { sid }),
 
   models: async (): Promise<Model[]> => {
     const { config, model, modelError } = useRecs.getState();

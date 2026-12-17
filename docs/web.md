@@ -19,6 +19,14 @@ jsDelivr CDN.
    μ-law WAV, for example), convert the files to WAV, or use
    [`narw-detect`](../README.md#detect-upcalls).
 
+   A recording from your computer is decoded by its scan, and the viewer would decode it again
+   each time it opens (about 25 s for a 4-hour 48 kHz FLAC). So the scan also keeps a copy at
+   2 kHz on disk, in the browser's storage for the page: the recording then opens in about a
+   second, after a reload too. A recording whose scan was saved before (added again, for
+   example) is not scanned again: its first opening makes the copy instead. The copies take
+   about 29 MB an hour of audio, 115 MB for a 4-hour recording, and up to 4 GB (about 140 hours)
+   in all; recordings past that open from the original. Your own files are not changed.
+
    Or choose recordings from NOAA's public passive acoustic archive (*NOAA's archive*, below the
    list): browse its folders, or paste a `gs://noaa-passive-bioacoustic/...` path, and tick the
    recordings, or *Select the whole folder*. Each one is downloaded in full when its turn to be
@@ -59,8 +67,10 @@ jsDelivr CDN.
    added one by one cannot be reopened by the page: add them again, and their scans and verdicts
    come back; the browser asks before you close or reload the page while there are any.
    A recording's × (when the pointer is on it) removes it from the list, and *Clear the list*
-   (below the list) removes them all, after asking. Both delete the audio downloaded from NOAA's
-   archive; the scans and verdicts stay, so a recording added again comes back with them.
+   (below the list) removes them all, after asking. Both delete the audio the browser keeps (the
+   downloads from NOAA's archive and the 2 kHz copies of your recordings); the scans and verdicts
+   stay, so a recording added again comes back with them. Files added one by one do not come
+   back after a reload, so the next reload deletes their copies.
    Clearing the site's data deletes all of it.
 
 Each recording gets two tables with the same selections. Each selection spans one call in time,
