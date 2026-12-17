@@ -56,6 +56,8 @@ input[type="range"] { width: 100%; accent-color: var(--amber); margin: 0; }
 .pill { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; color: var(--muted); background: var(--ink-2); white-space: nowrap; }
 .pill:hover { border-color: var(--line-2); color: var(--fg); }
 .pill svg.line { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.pill.help { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 55%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--ink-2)); font-weight: 600; }
+.pill.help:hover { color: var(--ink-0); background: var(--amber); border-color: var(--amber); }
 
 .work { display: grid; grid-template-columns: 264px minmax(0, 1fr) 300px; min-height: 0; position: relative; }
 .stage { display: flex; flex-direction: column; gap: 5px; padding: 10px; min-width: 0; min-height: 0; }
@@ -198,15 +200,21 @@ input[type="range"] { width: 100%; accent-color: var(--amber); margin: 0; }
 .sheet li { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 8px; color: var(--muted); cursor: pointer; }
 .sheet li.on { background: var(--ink-3); color: var(--fg); }
 .sheet.arch { width: min(640px, 100%); }
-.sheet.guide { width: min(620px, 100%); }
+.sheet.guide { width: min(760px, 100%); }
 .sheet.guide:has(.howto) { max-height: 84vh; }
 .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 .flow .step { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--ink-1); }
 .flow .step + .step::before { content: "→"; position: absolute; left: -15px; top: 18px; color: var(--dim); }
 .flow svg { width: 22px; height: 22px; fill: none; stroke: var(--amber); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .flow b { color: var(--fg); font-weight: 600; }
-.flow.tips .step + .step::before { content: none; }
-.howto .h2b { margin-top: 16px; }
+.howto .h2b { margin-top: 26px; }
+.gpart { margin-top: 18px; }
+.gpart h3 { margin: 0 0 8px; font: 600 15px var(--font-display); color: var(--fg); }
+.gpart img { display: block; width: 100%; height: auto; margin-bottom: 8px; border: 1px solid var(--line-2); border-radius: 8px; }
+.gpart ul { margin: 0; padding: 0 0 0 18px; list-style: disc; max-height: none; overflow: visible; color: var(--muted); line-height: 1.5; }
+.gpart li { display: list-item; padding: 0; border-radius: 0; cursor: auto; }
+.gpart li + li { margin-top: 4px; }
+.gpart b { color: var(--fg); font-weight: 600; }
 .flow span { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 .gfoot { margin: 14px 0 2px !important; font-size: 12.5px; }
 .apath { display: flex; align-items: center; gap: 4px; padding-left: 8px; border-bottom: 1px solid var(--line); }

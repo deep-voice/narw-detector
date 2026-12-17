@@ -99,8 +99,13 @@ export const TopBar = forwardRef<HTMLElement>(function TopBar(_, clock) {
           </button>
         )}
         {source && <button className="pill" onClick={() => ui({ palette: true })}><span className="lbl">Search actions</span> <kbd>⌘K</kbd></button>}
-        <button className="pill" aria-label="How it works, and keyboard shortcuts" title="How it works"
-          onClick={() => ui({ help: true })}><kbd>?</kbd></button>
+        <button className="pill help" title="How it works, with pictures, and every key (?)"
+          onClick={() => ui({ help: true })}>
+          <svg viewBox="0 0 16 16" className="line" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.5" /><path d="M6.2 6.2a1.9 1.9 0 1 1 2.6 1.75c-.5.2-.8.6-.8 1.1v.4M8 11.6v.1" />
+          </svg>
+          <span>Help</span>
+        </button>
         <button className="pill" aria-label="Report a bug" onClick={() => ui({ report: true })}
           title="Report a bug: a GitHub issue or an email">
           <svg viewBox="0 0 16 16" className="line" aria-hidden="true"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" /></svg>

@@ -1,5 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { commands, KEY_HELP } from "../actions";
+import addPic from "../guide/1-start.webp";
+import scanPic from "../guide/2-list.webp";
+import reviewPic from "../guide/3-review.webp";
+import downloadPic from "../guide/4-export.webp";
+import speedPic from "../guide/5-speed.webp";
+import stripPic from "../guide/6-strip.webp";
+import panelPic from "../guide/7-panel.webp";
 import { fmtTime } from "../lib/geometry";
 import { view } from "../stage/view";
 import { ui, useApp } from "../store";
@@ -68,11 +75,37 @@ function PaletteSheet() {
   );
 }
 
-/** The guide: how the app is used from start to end, then every key. Opened by ? (top right, or
- *  the key) and from the start page; docs/web.md says the same at length. */
 const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 16 16" className="line" aria-hidden="true"><path d={d} /></svg>
 );
+
+/** A picture of the app with numbered call-outs (the shared user guide's): retake it when the
+ *  screen it shows changes. Its size keeps the sheet from jumping while it loads. */
+interface Pic { src: string; w: number; h: number; alt: string; max?: number }
+
+/** One part of the guide: a heading, a picture, a few words. */
+function Part({ title, pic, children }: { title: string; pic?: Pic; children: ReactNode }) {
+  return (
+    <section className="gpart">
+      <h3>{title}</h3>
+      {pic && <img src={pic.src} width={pic.w} height={pic.h} alt={pic.alt} loading="lazy" style={{ maxWidth: pic.max }} />}
+      {children}
+    </section>
+  );
+}
+
+const PIC = {
+  add: { src: addPic, w: 1376, h: 1182, max: 520, alt: "The start page: drop recordings or a folder, choose them, or take them from NOAA’s archive" },
+  scan: { src: scanPic, w: 1440, h: 938, alt: "The recordings list: each row with its number of calls, the With calls filter, and buttons to add more" },
+  review: { src: reviewPic, w: 1440, h: 960, alt: "Reviewing: the detection with Accept and Reject, the labels and the play button" },
+  download: { src: downloadPic, w: 1440, h: 960, alt: "Downloading: the reviewed table, a row’s scan table, Raven Pro or Annotate and Download all, and the threshold" },
+  strip: { src: stripPic, w: 1440, h: 309, alt: "The strip of detections at the bottom, each with its score and time, and the model’s score over time above it" },
+  speed: { src: speedPic, w: 1440, h: 285, alt: "The play button and the speeds, 1× to 8×" },
+  panel: { src: panelPic, w: 1440, h: 1279, alt: "The right panel’s three tabs: Call, Display and Models" },
+};
+
+/** The guide: the four steps, each with a picture, then the extras and every key. Opened by ? (top
+ *  right, or the key) and from the start page; docs/web.md says the same at length. */
 
 export function Help() {
   const open = useApp((s) => s.help);
@@ -104,30 +137,50 @@ export function Help() {
               <span>Tables for Raven Pro or Annotate</span>
             </div>
           </div>
-          <h2 className="h2b">On screen</h2>
-          <div className="flow tips">
-            <div className="step">
-              <Icon d="M1.5 5h4v6h-4zM6 5h4v6H6zM10.5 5h4v6h-4z" />
-              <b>Bottom strip</b>
-              <span>Every detection and its score: click one</span>
-            </div>
-            <div className="step">
-              <Icon d="M2 4l5 4-5 4zM8.5 4l5 4-5 4z" />
-              <b>Speed</b>
-              <span>1× to 8×: faster is easier to hear</span>
-            </div>
-            <div className="step">
-              <Icon d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11M5 3v3M10 6.5v3M7 10v3" />
-              <b>Call · Display</b>
-              <span>The call's details; how the picture looks</span>
-            </div>
-            <div className="step">
-              <Icon d="M1 13c3 0 3-9 7-9s4 9 7 9M1 7.5h2M5 7.5h2M9 7.5h2M13 7.5h2" />
-              <b>Threshold</b>
-              <span>Models tab: which detections count</span>
-            </div>
-          </div>
-          <p className="gfoot">Nothing is uploaded; scans and reviews stay in this browser.{" "}
+          <Part title="1. Add recordings" pic={PIC.add}>
+            <p>WAV, FLAC or AIFF: files, a whole folder, or recordings from NOAA’s archive.</p>
+          </Part>
+          <Part title="2. Let it scan" pic={PIC.scan}>
+            <p>It runs by itself, one recording at a time. Each row then shows its number of calls.</p>
+          </Part>
+          <Part title="3. Review the detections" pic={PIC.review}>
+            <p><kbd>J</kbd> / <kbd>K</kbd> step through them, <kbd>Space</kbd> plays, <kbd>A</kbd> accepts,{" "}
+              <kbd>X</kbd> rejects, <kbd>1</kbd>–<kbd>9</kbd> label. Drag on the spectrogram to mark a call it missed.</p>
+          </Part>
+          <Part title="4. Download the tables" pic={PIC.download}>
+            <p>The reviewed table keeps every detection you judged, rejected ones too, with its label, status and notes.</p>
+          </Part>
+          <h2 className="h2b">Extras</h2>
+          <Part title="Browse the detections" pic={PIC.strip}>
+            <p>The strip at the bottom has every detection, with the model’s score (0 to 1) and its time. Click one
+              to go to it. The line above the strip is the score over time.</p>
+          </Part>
+          <Part title="Listen faster" pic={PIC.speed}>
+            <p>Play at 1×, 2×, 4× or 8×. Faster raises the pitch, so a low upcall is easier to hear.</p>
+          </Part>
+          <Part title="The panel on the right" pic={PIC.panel}>
+            <ul>
+              <li><b>Call:</b> the selected detection: its model score, a close-up you can play, its measurements,
+                label and note.</li>
+              <li><b>Display:</b> how the spectrogram looks: brightness, colours, frequency band. It changes only the
+                picture, not the detections.</li>
+              <li><b>Models:</b> the threshold. Detections that score at or above it count, in the call counts, the
+                boxes and the tables. A lower threshold finds more calls and more false alarms. <i>Reset</i> goes
+                back to the model’s 0.59. You can also drag the dashed line on the score lane.</li>
+            </ul>
+          </Part>
+          <Part title="Good to know">
+            <ul>
+              <li>Reviews are kept in this browser. Download the tables to keep them for good.</li>
+              <li>Opened a folder in Chrome or Edge? The app keeps a 2 kHz copy of each recording in
+                a <i>narw-detector</i> folder inside it, so the recordings open in about a second next
+                time. <i>Save tables in the folder</i> puts the tables there too. Your recordings are never
+                changed.</li>
+              <li>Slow scan? <i>Report a bug</i> (top right) shows <i>Threads</i>: if it says one thread, reload
+                once. A private window runs on one.</li>
+            </ul>
+          </Part>
+          <p className="gfoot">Nothing is uploaded: your recordings stay on your computer.{" "}
             <button className="link" onClick={() => ui({ help: false, report: true })}>Report a bug</button></p>
         </div>
         <div className="keys">
