@@ -423,6 +423,18 @@ export function remove(id: string) {
   else if (r?.archived) void forget(r.archived);
 }
 
+/** Empties the list, folders waiting to be opened again included: the download under way stops
+ *  and every recording kept on disk is deleted. A scan under way runs to its end, and its result
+ *  is dropped. Saved scans and reviews stay, so a recording added again is not scanned again. */
+export function clearList() {
+  stopDownload?.abort();
+  first = [];
+  chunks = 0;
+  openKey = undefined;
+  set({ recs: [], locked: [], chunk: 1, skipped: 0 });
+  void keepOnly(new Set());
+}
+
 // ---------------------------------------------------------------- the list, kept for a reload
 
 /** The recording open in the viewer, by key: a reload opens it again. */

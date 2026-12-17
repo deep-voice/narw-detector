@@ -71,9 +71,10 @@ export function stop() {
   return t;
 }
 
-// Opening a recording takes the open one out of the display worker: what plays of it stops.
+// Opening a recording takes the open one out of the display worker, and closing it ends it: what
+// plays of it stops.
 useApp.subscribe((now, before) => {
-  if (now.busy && !before.busy) stop();
+  if ((now.busy && !before.busy) || (before.source && !now.source)) stop();
 });
 
 /** Play from `from` to `to` (or the end of the recording). `band` solos one frequency band. */

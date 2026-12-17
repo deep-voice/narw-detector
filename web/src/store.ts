@@ -15,7 +15,9 @@ import {
   type Run,
   type Source,
 } from "./engine/api";
-import { fileOf, recById, recs, rememberOpen, setThreshold, shown, tauNow, useRecs } from "./engine/recordings";
+import {
+  clearList, fileOf, recById, recs, rememberOpen, remove, setThreshold, shown, tauNow, useRecs,
+} from "./engine/recordings";
 import type { SpecMeta, SpecParams } from "./lib/geometry";
 import { note } from "./engine/report";
 import { prefs, rememberView, savePrefs } from "./prefs";
@@ -252,6 +254,33 @@ export function autoLevel() {
 
 /** The recording being opened, until it is on screen: asking for another one drops it. */
 let opening: string | null = null;
+
+/** Closes the recording on the page (its review is saved first). */
+function closeRec() {
+  flushReview();
+  opening = null;
+  set({
+    source: null, busy: null, meta: null, levels: null, runs: [], ann: { reviews: {}, marks: [] }, undo: [],
+    sel: null, job: null, failed: {},
+  });
+}
+
+/** Takes a recording off the list, closing it if it is open. */
+export function removeRec(id: string) {
+  if (app().source?.sid === id || opening === id) closeRec();
+  remove(id);
+}
+
+/** Takes every recording off the list, after asking. */
+export function clearRecs() {
+  const n = recs().recs.length + recs().locked.reduce((k, l) => k + l.paths.length, 0);
+  const ok = confirm(`Remove all ${n} recording${n === 1 ? "" : "s"} from the list? Audio downloaded from NOAA's `
+    + "archive is deleted from this browser. Your reviews are kept, and so are the scans: a recording "
+    + "added again opens with its detections, without a new scan.");
+  if (!ok) return;
+  closeRec();
+  clearList();
+}
 
 /** Shows one of the recordings on the page. One the detector has not finished is scanned next,
  *  and its detections appear when the scan is done. */

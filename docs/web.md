@@ -58,6 +58,9 @@ jsDelivr CDN.
    a folder come back too; Chrome may first ask, with *Open again*, to read the folder. Files
    added one by one cannot be reopened by the page: add them again, and their scans and verdicts
    come back; the browser asks before you close or reload the page while there are any.
+   A recording's × (when the pointer is on it) removes it from the list, and *Clear the list*
+   (below the list) removes them all, after asking. Both delete the audio downloaded from NOAA's
+   archive; the scans and verdicts stay, so a recording added again comes back with them.
    Clearing the site's data deletes all of it.
 
 Each recording gets two tables with the same selections. Each selection spans one call in time,

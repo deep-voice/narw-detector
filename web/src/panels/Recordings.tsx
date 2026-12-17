@@ -4,11 +4,11 @@ import { pickFiles, saveTables } from "../actions";
 import { fmtTime } from "../lib/geometry";
 import { reviewedTables } from "../engine/api";
 import {
-  callsOf, downloadAll, downloadTable, remove, reviewChunk, setRaven, setWithCalls, shown, tableName, tauNow, useRecs,
+  callsOf, downloadAll, downloadTable, reviewChunk, setRaven, setWithCalls, shown, tableName, tauNow, useRecs,
   type Rec,
 } from "../engine/recordings";
 import { unlock } from "../engine/session";
-import { flushReview, openRec, ui, useApp } from "../store";
+import { clearRecs, flushReview, openRec, removeRec, ui, useApp } from "../store";
 
 /** 405 MB, 1.2 GB. */
 export const fmtSize = (bytes: number) =>
@@ -66,16 +66,17 @@ const Row = memo(function Row({ rec, open }: { rec: Rec; open: boolean }) {
         </span>
         <Status rec={rec} />
       </button>
-      {rec.state === "done" ? (
+      {rec.state === "done" && (
         <button className="ib" title={`Download ${tableName(rec.path)}`} aria-label="Download its table"
           onClick={() => downloadTable(rec)}>
           <svg viewBox="0 0 16 16" className="line"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" /></svg>
         </button>
-      ) : rec.state !== "scanning" ? (
-        <button className="ib" title="Remove from the list" aria-label="Remove" onClick={() => remove(rec.id)}>
+      )}
+      {rec.state !== "scanning" && (
+        <button className="ib" title="Remove from the list (its review is kept)" aria-label="Remove" onClick={() => removeRec(rec.id)}>
           <svg viewBox="0 0 16 16" className="line"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg>
         </button>
-      ) : null}
+      )}
     </div>
   );
 });
@@ -209,6 +210,10 @@ export function Recordings() {
         <button className={`btn${savable ? "" : " primary"}`} disabled={!done.length} onClick={() => { flushReview(); downloadAll(reviewedTables()); }}
           title="The tables for both Ravens, for every recording and every review">
           Download all (.zip)
+        </button>
+        <button className="btn" onClick={clearRecs}
+          title="Removes every recording from the list and deletes their downloaded audio. Your reviews are kept.">
+          Clear the list
         </button>
       </div>
     </aside>
