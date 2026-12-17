@@ -1,7 +1,9 @@
 // Where recordings come from (a drop, a file dialog, a folder) and where their tables go back to.
 // Chrome and Edge hand the page a handle on a folder the user chose or dropped (the File System
-// Access API), so the tables can be written into it, next to each recording. Firefox and Safari
-// cannot write to the user's folders: there the tables come as a ZIP file of the same layout.
+// Access API), so the tables can be written into it, in its narw-detector folder (copies.ts), with
+// the 2 kHz copies. Firefox and Safari cannot write to the user's folders: there the tables come as
+// a ZIP file, in the recordings' own layout.
+import { dirIn, outDirs } from "./copies";
 import { recs, tablesOf, type Entry, type Rec } from "./recordings";
 
 export const canWriteFolders = typeof window.showDirectoryPicker === "function";
@@ -19,10 +21,11 @@ export async function filesOfFolder(root: FileSystemDirectoryHandle): Promise<En
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-/** The folder the user picks, or null if they close the dialog. */
+/** The folder the user picks, or null if they close the dialog. The page asks to write into it
+ *  too, for the copies and the tables. */
 export async function chooseFolder() {
   try {
-    return await window.showDirectoryPicker!({ id: "recordings" });
+    return await window.showDirectoryPicker!({ id: "recordings", mode: "readwrite" });
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") return null;
     throw e;
@@ -67,7 +70,7 @@ export const filesOfInput = (input: HTMLInputElement): Entry[] =>
 
 interface Table {
   rec: Rec;
-  /** The recording's subfolders under its root folder. */
+  /** Its folder under the recording's root folder: narw-detector/ and the recording's subfolders. */
   dirs: string[];
   name: string;
   text: string;
@@ -76,10 +79,8 @@ interface Table {
 /** The tables of the scanned recordings that came with a folder the browser can write into. */
 function writableTables(reviewed: Map<string, string>): Table[] {
   return recs().recs.filter((r) => r.state === "done" && r.root).flatMap((r) =>
-    tablesOf(r, reviewed.get(r.id)).map((t) => {
-      const dirs = t.path.split("/").slice(1);    // the root folder's own name goes
-      return { rec: r, name: dirs.pop()!, dirs, text: t.text };
-    }));
+    tablesOf(r, reviewed.get(r.id)).map((t) => (
+      { rec: r, dirs: outDirs(t.path), name: t.path.slice(t.path.lastIndexOf("/") + 1), text: t.text })));
 }
 
 /** The text of a file in a folder, or null if there is none. */
@@ -92,18 +93,18 @@ async function readIn(dir: FileSystemDirectoryHandle, name: string) {
   }
 }
 
-/** Writes the tables next to their recordings. The browser asks for permission to edit each
- *  folder; a table already there that differs is replaced only if the user agrees. Resolves to
- *  the number of tables now in the folders, or null if the user said no. */
+/** Writes the tables into the recordings' folders, in their narw-detector folders (outDirs). The
+ *  browser asks for permission to edit each folder; a table already there that differs is
+ *  replaced only if the user agrees. Resolves to the number of tables now in the folders, or null
+ *  if the user said no. */
 export async function saveToFolders(reviewed: Map<string, string>) {
   const tables = writableTables(reviewed);
   for (const root of new Set(tables.map((t) => t.rec.root!))) {
     if ((await root.requestPermission({ mode: "readwrite" })) !== "granted") return null;
   }
   const placed = await Promise.all(tables.map(async (t) => {
-    let dir = t.rec.root!;
-    for (const d of t.dirs) dir = await dir.getDirectoryHandle(d);
-    return { ...t, dir, old: await readIn(dir, t.name) };
+    const dir = await dirIn(t.rec.root!, t.dirs, false).catch(() => null);
+    return { ...t, old: dir && (await readIn(dir, t.name)) };
   }));
   const differ = placed.filter((t) => t.old !== null && t.old !== t.text).length;
   const which = differ === 1 ? "1 table in the folder is different" : `${differ} tables in the folder are different`;
@@ -111,7 +112,8 @@ export async function saveToFolders(reviewed: Map<string, string>) {
     return null;
   }
   for (const t of placed.filter((p) => p.old !== p.text)) {
-    const out = await (await t.dir.getFileHandle(t.name, { create: true })).createWritable();
+    const dir = await dirIn(t.rec.root!, t.dirs, true);
+    const out = await (await dir.getFileHandle(t.name, { create: true })).createWritable();
     await out.write(t.text);
     await out.close();
   }

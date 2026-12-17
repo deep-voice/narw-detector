@@ -203,7 +203,7 @@ export function Recordings() {
         </div>
         {savable && (
           <button className="btn primary" onClick={() => void saveTables()}
-            title="Writes the tables for both Ravens next to each recording. The browser asks for permission to edit the folder.">
+            title="Writes the tables for both Ravens into a narw-detector folder inside the recordings' folder. The browser asks for permission to edit the folder.">
             Save tables in the folder
           </button>
         )}
@@ -212,7 +212,7 @@ export function Recordings() {
           Download all (.zip)
         </button>
         <button className="btn" onClick={clearRecs}
-          title="Removes every recording from the list and deletes their downloaded audio. Your reviews are kept.">
+          title="Removes every recording from the list and deletes the audio this browser keeps. Your folders and reviews are kept.">
           Clear the list
         </button>
       </div>

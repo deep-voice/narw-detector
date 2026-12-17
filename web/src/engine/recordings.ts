@@ -5,6 +5,7 @@ import {
   ARCHIVE_URL, CHUNK_BYTES, canKeep, chunksOf, copiesBytes, download as fetchArchived, forget, forgetCopy, keep,
   keep2k, keepCopy, kept, keptCopy, keepOnly, keptName, type ArchiveFile,
 } from "./noaa";
+import { askToWrite, canWrite, copyOf, folderCopy, isOurs, toFolder, wav16 } from "./copies";
 import { detections, selectionTable, workbenchTable } from "./pipeline.js";
 import { saveSession, savedScans, saveScan, type Session } from "./scans";
 import { zipBlob } from "./zip.js";
@@ -35,7 +36,7 @@ export interface Rec extends Omit<Entry, "file"> {
   id: string;
   /** The recording; one from NOAA's archive has it once downloaded. */
   file?: File;
-  /** One from the computer: its 2 kHz copy, kept on disk after its scan or its first opening
+  /** One from the computer: its 2 kHz copy (copies.ts), kept after its scan or its first opening
    *  (keepLocalCopy), which the viewer reads in place of the original. `file` stays the original,
    *  for a new scan. */
   copy?: File;
@@ -106,11 +107,13 @@ export const recById = (id: string) => recs().recs.find((r) => r.id === id);
 /** The browser's key for a file's saved review: the same file dropped again finds it. */
 export const fileKey = (r: Rec) =>
   r.archived ? `${ARCHIVE_URL}${r.archived.name}|${r.archived.updated}` : `${r.file!.name}|${r.file!.size}|${r.file!.lastModified}`;
-/** The name on disk of the 2 kHz copy of a recording from the computer (noaa.keepCopy). */
+/** The name in the browser's storage of the 2 kHz copy of a recording from the computer
+ *  (noaa.keepCopy). */
 export const copyName = (r: Rec) => encodeURIComponent(`computer|${fileKey(r)}`);
 const COPIES = encodeURIComponent("computer|");
-/** The disk the copies of recordings from the computer may take: as much as two chunks of NOAA's
- *  archive, about 140 hours of audio. Recordings past it keep none. */
+/** The browser's storage the copies of recordings from the computer may take (copies in their own
+ *  folders do not count): as much as two chunks of NOAA's archive, about 280 hours of audio.
+ *  Recordings past it keep none. */
 const COPY_BYTES = 4e9;
 
 /** A scanned recording's tables, by their paths beside the recording's: narw-detect's selection
@@ -303,28 +306,38 @@ async function reduce(id: string, audio2k: Float32Array<ArrayBuffer>) {
 const sharing = (name: string) => recs().recs.filter((r) => !r.archived && copyName(r) === name);
 
 /** Whether a recording from the computer still wants its 2 kHz copy. */
-const wantsCopy = (r: Rec) => canKeep && !r.archived && !r.copy;
+const wantsCopy = (r: Rec) => !r.archived && !r.copy && (canKeep || r.root !== undefined);
 
-/** Whether `samples` more at 2 kHz fit in COPY_BYTES of copies. */
-const roomFor = async (samples: number) => (await copiesBytes(COPIES)) + 4 * samples <= COPY_BYTES;
+/** Whether `bytes` more of copies fit in the browser's storage (COPY_BYTES). */
+const roomFor = async (bytes: number) => (await copiesBytes(COPIES)) + bytes <= COPY_BYTES;
+
+/** Whether a recording's copy can go into its own folder now. */
+const toItsFolder = async (r: Rec) => r.root !== undefined && (await canWrite(r.root));
 
 /** The copies being written, by name: the scan's and the viewer's may come together. */
 const writing = new Map<string, Promise<File | null>>();
 
-function writeCopy(name: string, audio2k: Float32Array<ArrayBuffer>) {
-  const written = (async () => ((await roomFor(audio2k.length)) ? keepCopy(name, audio2k) : null))()
+/** Writes the copy into the recording's folder if the page may write there, else (or if that
+ *  fails) into the browser's storage if there is room. */
+function writeCopy(r: Rec, audio2k: Float32Array<ArrayBuffer>) {
+  const name = copyName(r);
+  const wav = wav16(audio2k, fileKey(r));
+  const written = (async () => {
+    const inFolder = (await toItsFolder(r)) ? await toFolder(r.root!, r.path, wav).catch(() => null) : null;
+    return inFolder ?? (canKeep && (await roomFor(wav.size)) ? keepCopy(name, wav) : null);
+  })()
     .catch(() => null)
     .finally(() => writing.delete(name));
   writing.set(name, written);
   return written;
 }
 
-/** Keeps a recording from the computer at 2 kHz on disk too (noaa.keepCopy), from its scan or the
- *  viewer: it then opens in about a second instead of decoding the original again. Past
- *  COPY_BYTES of copies, it keeps none. */
+/** Keeps a recording from the computer at 2 kHz too (writeCopy), from its scan or the viewer: it
+ *  then opens in about a second instead of decoding the original again. */
 async function keepLocalCopy(id: string, audio2k: Float32Array<ArrayBuffer>) {
-  const name = copyName(recById(id)!);
-  const copy = await (sharing(name).find((r) => r.copy)?.copy ?? writing.get(name) ?? writeCopy(name, audio2k));
+  const r = recById(id)!;
+  const name = copyName(r);
+  const copy = await (sharing(name).find((x) => x.copy)?.copy ?? writing.get(name) ?? writeCopy(r, audio2k));
   if (!copy) return;
   if (recById(id)) update(id, { copy });
   else if (!sharing(name).length) void forgetCopy(name); // removed meanwhile
@@ -334,7 +347,8 @@ async function keepLocalCopy(id: string, audio2k: Float32Array<ArrayBuffer>) {
  *  one: added again, or after a reload, its scan comes back and it is not scanned again. */
 export async function copyFromViewer(id: string, samples: number, audio: () => Promise<Float32Array<ArrayBuffer>>) {
   const r = recById(id);
-  if (!r || !wantsCopy(r) || writing.has(copyName(r)) || !(await roomFor(samples))) return;
+  if (!r || !wantsCopy(r) || writing.has(copyName(r))) return;
+  if (!(await toItsFolder(r)) && !(canKeep && (await roomFor(2 * samples)))) return;
   await keepLocalCopy(id, await audio());
 }
 
@@ -387,13 +401,20 @@ async function restore(fresh: Rec[], moveOn = true) {
   else next();
 }
 
-/** Recordings from the computer take their 2 kHz copies from disk, kept by an earlier scan or
- *  opening. */
+/** Recordings from the computer take the 2 kHz copies kept by an earlier scan or opening: in their
+ *  folder, else in the browser's storage. A copy of an earlier version of the file is not taken. */
 async function findCopies(fresh: Rec[]) {
   const local = fresh.filter((r) => !r.archived);
-  const found = await Promise.all(local.map(async (r) => [r.id, await keptCopy(copyName(r))] as const));
+  const found = await Promise.all(local.map(async (r) => [r.id, await copyFor(r)] as const));
   const copies = new Map(found.filter(([, copy]) => copy));
   if (copies.size) set((s) => ({ recs: s.recs.map((r) => (copies.has(r.id) ? { ...r, copy: copies.get(r.id)! } : r)) }));
+}
+
+async function copyFor(r: Rec) {
+  const inFolder = r.root && (await folderCopy(r.root, r.path, fileKey(r)));
+  if (inFolder) return inFolder;
+  const stored = await keptCopy(copyName(r));
+  return stored && (await copyOf(stored)) === fileKey(r) ? stored : null;
 }
 
 function modelReady() {
@@ -415,12 +436,18 @@ addEventListener("beforeunload", (e) => {
 /** Adds recordings (WAV, FLAC or AIFF) to the queue; other audio files are counted as skipped. */
 export function addFiles(entries: Entry[]) {
   const fresh: Rec[] = entries
-    .filter((e) => RECORDING.test(e.file.name))
+    .filter((e) => RECORDING.test(e.file.name) && !isOurs(e.path))
     .map((e) => ({ ...e, id: `rec${++counter}`, state: "waiting", progress: 0 }));
   const skipped = entries.filter((e) => OTHER_AUDIO.test(e.file.name)).length;
   set((s) => ({ recs: [...s.recs, ...fresh], skipped: s.skipped + skipped }));
+  askToWriteInto(fresh);
   void restore(fresh);
   return fresh;
+}
+
+/** Asks to write into the recordings' folders, for their copies (copies.askToWrite). */
+function askToWriteInto(fresh: Rec[]) {
+  for (const root of new Set(fresh.flatMap((r) => r.root ?? []))) void askToWrite(root);
 }
 
 /** Adds recordings from NOAA's archive, in chunks (noaa.chunksOf); each is downloaded when its
@@ -572,6 +599,7 @@ export async function restoreList(items: Omit<Rec, "id">[], chunk: number, locke
   }));
   void keepOnly(keepNames);
   set({ recs: fresh, chunk, locked });
+  askToWriteInto(fresh);
   return { fresh, scans: restore(fresh, false) };
 }
 

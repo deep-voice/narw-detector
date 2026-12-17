@@ -20,12 +20,23 @@ jsDelivr CDN.
    [`narw-detect`](../README.md#detect-upcalls).
 
    A recording from your computer is decoded by its scan, and the viewer would decode it again
-   each time it opens (about 25 s for a 4-hour 48 kHz FLAC). So the scan also keeps a copy at
-   2 kHz on disk, in the browser's storage for the page: the recording then opens in about a
-   second, after a reload too. A recording whose scan was saved before (added again, for
-   example) is not scanned again: its first opening makes the copy instead. The copies take
-   about 29 MB an hour of audio, 115 MB for a 4-hour recording, and up to 4 GB (about 140 hours)
-   in all; recordings past that open from the original. Your own files are not changed.
+   each time it opens (about 25 s for a 4-hour 48 kHz FLAC). So the scan also keeps a copy of it
+   at 2 kHz (a 16-bit WAV file, about 14 MB an hour of audio, 58 MB for a 4-hour recording): the
+   recording then opens in about a second, after a reload too. A recording whose scan was saved
+   before (added again, for example) is not scanned again: its first opening makes the copy
+   instead. A copy names the file it was made from, with its size and date, and is not used for
+   a file that has changed since.
+
+   In Chrome and Edge, a folder of recordings keeps the copies itself, in a `narw-detector`
+   folder inside it, which mirrors the recordings' subfolders:
+   `<folder>/narw-detector/<subfolders>/<recording>.2k.wav`. Open the folder again later, in any
+   browser that can write to folders, and its recordings open in a second straight away. The
+   app asks to edit the folder when you choose it with *Add folder*; for a dropped folder, or one
+   that comes back after a reload, the browser asks at your next click. The recordings
+   themselves are never changed, and the app skips its own `narw-detector` folders when it lists
+   recordings. Where it cannot write (you said no, Firefox or Safari, a read-only or network
+   drive, files added one by one), the copies are kept in the browser's storage for the page
+   instead, up to 4 GB in all (about 280 hours); recordings past that open from the original.
 
    Or choose recordings from NOAA's public passive acoustic archive (*NOAA's archive*, below the
    list): browse its folders, or paste a `gs://noaa-passive-bioacoustic/...` path, and tick the
@@ -56,10 +67,13 @@ jsDelivr CDN.
 3. *Download all (.zip)* gives every table, for both Ravens, in one ZIP file, in the same folders as
    the recordings, with a reviewed table beside each recording you reviewed (see below). In Chrome
    and Edge, recordings added as a folder can instead have their tables written into that folder,
-   next to each recording: *Save tables in the folder*. The browser asks for permission to edit the
-   folder, and the app asks before replacing a table that is already there and differs. Firefox and
-   Safari cannot write to your folders: unzip the ZIP file into the recordings' folder for the same
-   result.
+   with *Save tables in the folder* (only when you click it): they go into its `narw-detector`
+   folder, beside the copies, as `<folder>/narw-detector/<subfolders>/<recording>.selections.txt`
+   and `.raventable` (and the `.reviewed` pair). The browser asks for permission to edit the
+   folder, and the app asks before replacing a table that is already there and differs. Raven
+   finds the recording from such a table as from the ZIP's: it asks once for the recordings'
+   folder. Firefox and Safari cannot write to your folders: unzip the ZIP file into the
+   recordings' folder to put each table next to its recording.
 4. Reloading or closing the page loses nothing: the list comes back as it was, with the
    recording that was open, the chunk under review and the audio already on disk. Every scan and
    every verdict is saved in the browser, by recording (and scans by model too). Recordings from
@@ -68,9 +82,11 @@ jsDelivr CDN.
    come back; the browser asks before you close or reload the page while there are any.
    A recording's × (when the pointer is on it) removes it from the list, and *Clear the list*
    (below the list) removes them all, after asking. Both delete the audio the browser keeps (the
-   downloads from NOAA's archive and the 2 kHz copies of your recordings); the scans and verdicts
-   stay, so a recording added again comes back with them. Files added one by one do not come
-   back after a reload, so the next reload deletes their copies.
+   downloads from NOAA's archive and the 2 kHz copies in the browser's storage); the scans and
+   verdicts stay, so a recording added again comes back with them. Neither touches your folders:
+   the copies and tables in their `narw-detector` folders stay, and are used again next time
+   (delete that folder to remove them). Files added one by one do not come back after a reload,
+   so the next reload deletes their copies from the browser's storage.
    Clearing the site's data deletes all of it.
 
 Each recording gets two tables with the same selections. Each selection spans one call in time,

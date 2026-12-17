@@ -284,9 +284,9 @@ export function removeRec(id: string) {
 export function clearRecs() {
   const n = recs().recs.length + recs().locked.reduce((k, l) => k + l.paths.length, 0);
   const ok = confirm(`Remove all ${n} recording${n === 1 ? "" : "s"} from the list? The audio this browser keeps is `
-    + "deleted: downloads from NOAA's archive and the 2 kHz copies of your recordings (your own files are not "
-    + "touched). Your reviews are kept, and so are the scans: a recording added again opens with its detections, "
-    + "without a new scan.");
+    + "deleted: downloads from NOAA's archive and the 2 kHz copies it holds of your recordings. Your folders are not "
+    + "touched: the copies and tables in their narw-detector folders stay, for next time. Your reviews are kept, and "
+    + "so are the scans: a recording added again opens with its detections, without a new scan.");
   if (!ok) return;
   stopOpening();
   closeRec();

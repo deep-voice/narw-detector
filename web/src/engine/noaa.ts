@@ -104,7 +104,7 @@ export async function download(f: ArchiveFile, onProgress: (p: number) => void, 
  *  origin private file system), so a reload does not download them again; moving on to the next
  *  chunk deletes them. A browser that cannot write there holds them in memory instead. The 2 kHz
  *  copies of recordings from the computer are kept there too (recordings.keepLocalCopy). */
-export const canKeep = typeof FileSystemFileHandle !== "undefined" && "createWritable" in FileSystemFileHandle.prototype
+export const canKeep: boolean = typeof FileSystemFileHandle !== "undefined" && "createWritable" in FileSystemFileHandle.prototype
   && typeof navigator.storage?.getDirectory === "function";
 
 const keptDir = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("archive", { create: true });
@@ -142,11 +142,11 @@ export async function keptCopy(name: string) {
   }
 }
 
-/** Writes a recording at 2 kHz (x, from its scan or the viewer) to disk as its copy (wav2k). */
-export async function keepCopy(name: string, x: Float32Array<ArrayBuffer>) {
+/** Writes a recording's 2 kHz copy (wav2k, or copies.wav16 for one from the computer) to disk. */
+export async function keepCopy(name: string, wav: Blob) {
   const handle = await (await keptDir()).getFileHandle(copyFile(name), { create: true });
   const out = await handle.createWritable();
-  await out.write(wav2k(x));
+  await out.write(wav);
   await out.close();
   return handle.getFile();
 }
@@ -207,7 +207,7 @@ export function wav2k(x: Float32Array<ArrayBuffer>) {
  *  original is deleted once the copy is whole. */
 export async function keep2k(f: ArchiveFile, x: Float32Array<ArrayBuffer>) {
   if (!canKeep) return new File([wav2k(x)], `${f.name.slice(f.name.lastIndexOf("/") + 1)}.2k.wav`);
-  const copy = await keepCopy(keptName(f), x);
+  const copy = await keepCopy(keptName(f), wav2k(x));
   await (await keptDir()).removeEntry(keptName(f)).catch(() => {});
   return copy;
 }
