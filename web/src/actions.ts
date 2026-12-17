@@ -101,12 +101,13 @@ export function addRecordings(entries: Entry[]) {
   if (!app().source && !app().busy) void openRec(fresh[0].id);
 }
 
-/** Writes every table next to its recording, in the folders the browser may write into. */
+/** Writes every table into its recording's folder, in its narw-detector folder, in the folders
+ *  the browser may write into. */
 export async function saveTables() {
   flushReview();
   try {
     const n = await saveToFolders(reviewedTables());
-    if (n !== null) toast(`Saved ${n} table${n === 1 ? "" : "s"} next to the recordings`);
+    if (n !== null) toast(`Saved ${n} table${n === 1 ? "" : "s"} in the folder's narw-detector folder`);
   } catch (e) {
     toast(`Could not save. ${e instanceof Error ? e.message : e}`);
   }

@@ -200,6 +200,8 @@ const ops: Record<string, (args: any) => unknown> = {
     const up = new Resampler(chunk.length, SR, PLAY_RATE);
     return { rate: PLAY_RATE, data: up.run(Float64Array.from(chunk), 0, 0, up.nOut) };
   },
+  /** The recording at 2 kHz, to be kept as its copy (recordings.copyFromViewer). */
+  audio: () => current().x.slice(),
   grow: ({ spec, t, f, rt, rf }: { spec: Spec; t: number; f: number; rt?: number; rf?: number }) =>
     grow(current().x, SR, stftOf(spec), levelsFor(spec).bin_median, t, f, rt, rf),
   measure: ({ spec, g }: { spec: Spec; g: BoxGeom }) =>

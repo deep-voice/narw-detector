@@ -1,5 +1,6 @@
 // The list of recordings, put back when the page is reloaded or opened again. recordings.ts saves
 // it as it changes (scans.ts keeps it); this puts it back.
+import { askToOpen } from "./copies";
 import { filesOfFolder } from "./folders";
 import { keepOnly } from "./noaa";
 import { addFiles, fileKey, restoreList, useRecs, type Entry, type Locked, type Rec } from "./recordings";
@@ -31,15 +32,15 @@ export async function restoreSession() {
     }
   }
   const asked: Locked[] = [...locked].map(([i, paths]) => ({ root: s.roots[i], paths }));
-  const { fresh, scans } = await restoreList(items, s.chunk, asked, s.open);
+  const { fresh, scans } = await restoreList(items, s.chunk, asked, s.copies ?? [], s.open);
   return { open: fresh.find((r) => fileKey(r) === s.open)?.id, scans };
 }
 
-/** Asks the browser to read a folder again (on a click: it needs one), and puts its recordings
- *  back at the end of the list. */
+/** Asks the browser to read a folder again, and to write into it for the copies (on a click: it
+ *  needs one), and puts its recordings back at the end of the list. */
 export async function unlock(i: number) {
   const { root, paths } = useRecs.getState().locked[i];
-  if ((await root.requestPermission({ mode: "read" })) !== "granted") return;
+  if (!(await askToOpen(root))) return;
   const entries = byPath(await filesOfFolder(root));
   useRecs.setState((s) => ({ locked: s.locked.filter((l) => l.root !== root) }));
   addFiles(paths.flatMap((p) => entries.get(p) ?? []));

@@ -2,9 +2,10 @@
 import { create } from "zustand";
 import { RECORDING } from "../lib/formats";
 import {
-  ARCHIVE_URL, CHUNK_BYTES, chunksOf, download as fetchArchived, forget, keep, keep2k, kept, keepOnly, keptName,
-  type ArchiveFile,
+  ARCHIVE_URL, CHUNK_BYTES, canKeep, chunksOf, copiesBytes, download as fetchArchived, forget, forgetCopy, keep,
+  keep2k, keepCopy, kept, keptCopy, keepOnly, keptName, type ArchiveFile,
 } from "./noaa";
+import { askToWrite, canWrite, copyOf, folderCopy, isOurs, toFolder, wav16 } from "./copies";
 import { detections, selectionTable, workbenchTable } from "./pipeline.js";
 import { saveSession, savedScans, saveScan, type Session } from "./scans";
 import { zipBlob } from "./zip.js";
@@ -35,6 +36,10 @@ export interface Rec extends Omit<Entry, "file"> {
   id: string;
   /** The recording; one from NOAA's archive has it once downloaded. */
   file?: File;
+  /** One from the computer: its 2 kHz copy (copies.ts), kept after its scan or its first opening
+   *  (keepLocalCopy), which the viewer reads in place of the original. `file` stays the original,
+   *  for a new scan. */
+  copy?: File;
   /** Where it is in NOAA's archive, for one from there (engine/noaa.ts). */
   archived?: ArchiveFile;
   /** Its chunk, for one from NOAA's archive (noaa.chunksOf): the audio of the chunk under review
@@ -102,6 +107,15 @@ export const recById = (id: string) => recs().recs.find((r) => r.id === id);
 /** The browser's key for a file's saved review: the same file dropped again finds it. */
 export const fileKey = (r: Rec) =>
   r.archived ? `${ARCHIVE_URL}${r.archived.name}|${r.archived.updated}` : `${r.file!.name}|${r.file!.size}|${r.file!.lastModified}`;
+/** The name in the browser's storage of the 2 kHz copy of a recording from the computer
+ *  (noaa.keepCopy). */
+export const copyName = (r: Rec) => encodeURIComponent(`computer|${fileKey(r)}`);
+const COPIES = encodeURIComponent("computer|");
+/** The browser's storage the copies of recordings from the computer may take (copies in their own
+ *  folders do not count): as much as two chunks of NOAA's archive, about 280 hours of audio.
+ *  Recordings past it keep none. */
+const COPY_BYTES = 4e9;
+
 /** A scanned recording's tables, by their paths beside the recording's: narw-detect's selection
  *  table and Raven Workbench table, and the reviewed pair when it has a review. A page cannot
  *  know where a folder is on the computer, so the .raventable names the recording "~/" + its
@@ -221,13 +235,14 @@ function next() {
 
 /** A recording from NOAA's archive comes back from its scan at 2 kHz too, to be kept in place of
  *  the original (reduce); scanned again from that copy, it keeps the original's channel and
- *  format in its tables. */
+ *  format in its tables. One from the computer comes back at 2 kHz too, to be kept beside the
+ *  original (keepLocalCopy). */
 function scan(id: string, file: File) {
   const r = recById(id)!;
   const copy = r.archived !== undefined && file.size !== r.archived.size;
   update(id, { state: "scanning", progress: 0 });
   worker.postMessage({
-    type: "scan", id, file, keep2k: r.archived !== undefined && !copy,
+    type: "scan", id, file, keep2k: r.archived ? !copy : wantsCopy(r),
     original: copy ? { format: r.format, channel: r.channel } : undefined,
   });
 }
@@ -270,7 +285,8 @@ worker.onmessage = ({ data }) => {
     update(data.id, { state: "failed", error: data.message });
   }
   letGo(data.id);
-  if (data.audio2k && recById(data.id)?.file) void reduce(data.id, data.audio2k);
+  const done = recById(data.id);
+  if (data.audio2k && done?.file) void (done.archived ? reduce : keepLocalCopy)(data.id, data.audio2k);
   scanning = null;
   next();
 };
@@ -283,6 +299,57 @@ async function reduce(id: string, audio2k: Float32Array<ArrayBuffer>) {
   const r = recById(id);
   if (r?.file && r.chunk! >= recs().chunk) update(id, { file });
   else void forget(f); // removed, or its chunk let go, meanwhile
+}
+
+/** The recordings from the computer in the list whose copy has this name: the same file added
+ *  twice shares one. */
+const sharing = (name: string) => recs().recs.filter((r) => !r.archived && copyName(r) === name);
+
+/** Whether a recording from the computer still wants its 2 kHz copy. */
+const wantsCopy = (r: Rec) => !r.archived && !r.copy && (canKeep || r.root !== undefined);
+
+/** Whether `bytes` more of copies fit in the browser's storage (COPY_BYTES). */
+const roomFor = async (bytes: number) => (await copiesBytes(COPIES)) + bytes <= COPY_BYTES;
+
+/** Whether a recording's copy can go into its own folder now. */
+const toItsFolder = async (r: Rec) => r.root !== undefined && (await canWrite(r.root));
+
+/** The copies being written, by name: the scan's and the viewer's may come together. */
+const writing = new Map<string, Promise<File | null>>();
+
+/** Writes the copy into the recording's folder if the page may write there, else (or if that
+ *  fails) into the browser's storage if there is room. */
+function writeCopy(r: Rec, audio2k: Float32Array<ArrayBuffer>) {
+  const name = copyName(r);
+  const wav = wav16(audio2k, fileKey(r));
+  const written = (async () => {
+    const inFolder = (await toItsFolder(r)) ? await toFolder(r.root!, r.path, wav).catch(() => null) : null;
+    return inFolder ?? (canKeep && (await roomFor(wav.size)) ? keepCopy(name, wav) : null);
+  })()
+    .catch(() => null)
+    .finally(() => writing.delete(name));
+  writing.set(name, written);
+  return written;
+}
+
+/** Keeps a recording from the computer at 2 kHz too (writeCopy), from its scan or the viewer: it
+ *  then opens in about a second instead of decoding the original again. */
+async function keepLocalCopy(id: string, audio2k: Float32Array<ArrayBuffer>) {
+  const r = recById(id)!;
+  const name = copyName(r);
+  const copy = await (sharing(name).find((x) => x.copy)?.copy ?? writing.get(name) ?? writeCopy(r, audio2k));
+  if (!copy) return;
+  if (recById(id)) update(id, { copy });
+  else if (!sharing(name).length) void forgetCopy(name); // removed meanwhile
+}
+
+/** A recording from the computer opened without a copy keeps the viewer's audio (`audio`) as
+ *  one: added again, or after a reload, its scan comes back and it is not scanned again. */
+export async function copyFromViewer(id: string, samples: number, audio: () => Promise<Float32Array<ArrayBuffer>>) {
+  const r = recById(id);
+  if (!r || !wantsCopy(r) || writing.has(copyName(r))) return;
+  if (!(await toItsFolder(r)) && !(canKeep && (await roomFor(2 * samples)))) return;
+  await keepLocalCopy(id, await audio());
 }
 
 /** A recording from a chunk before the one under review lets its file go once it is scanned.
@@ -314,6 +381,7 @@ let chunks = 0;
 async function restore(fresh: Rec[], moveOn = true) {
   restoring++;
   try {
+    await findCopies(fresh);
     const model = await modelReady();
     const saved = await savedScans(model, fresh.map(fileKey));
     if (saved.size) {
@@ -331,6 +399,22 @@ async function restore(fresh: Rec[], moveOn = true) {
   const firstLeft = Math.min(...left.map((r) => r.chunk!));
   if (moveOn && left.length && firstLeft - 1 > recs().chunk) reviewChunk(firstLeft - 1);
   else next();
+}
+
+/** Recordings from the computer take the 2 kHz copies kept by an earlier scan or opening: in their
+ *  folder, else in the browser's storage. A copy of an earlier version of the file is not taken. */
+async function findCopies(fresh: Rec[]) {
+  const local = fresh.filter((r) => !r.archived);
+  const found = await Promise.all(local.map(async (r) => [r.id, await copyFor(r)] as const));
+  const copies = new Map(found.filter(([, copy]) => copy));
+  if (copies.size) set((s) => ({ recs: s.recs.map((r) => (copies.has(r.id) ? { ...r, copy: copies.get(r.id)! } : r)) }));
+}
+
+async function copyFor(r: Rec) {
+  const inFolder = r.root && (await folderCopy(r.root, r.path, fileKey(r)));
+  if (inFolder) return inFolder;
+  const stored = await keptCopy(copyName(r));
+  return stored && (await copyOf(stored)) === fileKey(r) ? stored : null;
 }
 
 function modelReady() {
@@ -352,12 +436,18 @@ addEventListener("beforeunload", (e) => {
 /** Adds recordings (WAV, FLAC or AIFF) to the queue; other audio files are counted as skipped. */
 export function addFiles(entries: Entry[]) {
   const fresh: Rec[] = entries
-    .filter((e) => RECORDING.test(e.file.name))
+    .filter((e) => RECORDING.test(e.file.name) && !isOurs(e.path))
     .map((e) => ({ ...e, id: `rec${++counter}`, state: "waiting", progress: 0 }));
   const skipped = entries.filter((e) => OTHER_AUDIO.test(e.file.name)).length;
   set((s) => ({ recs: [...s.recs, ...fresh], skipped: s.skipped + skipped }));
+  askToWriteInto(fresh);
   void restore(fresh);
   return fresh;
+}
+
+/** Asks to write into the recordings' folders, for their copies (copies.askToWrite). */
+function askToWriteInto(fresh: Rec[]) {
+  for (const root of new Set(fresh.flatMap((r) => r.root ?? []))) void askToWrite(root);
 }
 
 /** Adds recordings from NOAA's archive, in chunks (noaa.chunksOf); each is downloaded when its
@@ -388,7 +478,7 @@ export function fileOf(id: string): Promise<File> {
   return new Promise((resolve, reject) => {
     const settled = () => {
       const r = recById(id);
-      if (r?.file) resolve(r.file);
+      if (r?.file) resolve(r.copy ?? r.file);
       else if (r?.archived && r.state === "done") downloadAgain(r).then(resolve, reject);
       else if (!r || r.state === "failed") reject(new Error(r?.error ?? "It was removed."));
       else return false;
@@ -421,16 +511,24 @@ export function remove(id: string) {
   set((s) => ({ recs: s.recs.filter((x) => x.id !== id) }));
   if (fetching === id) stopDownload?.abort();
   else if (r?.archived) void forget(r.archived);
+  else if (r) forgetLocalCopy(copyName(r));
+}
+
+function forgetLocalCopy(name: string) {
+  held.delete(name);
+  if (!sharing(name).length) void forgetCopy(name);
 }
 
 /** Empties the list, folders waiting to be opened again included: the download under way stops
- *  and every recording kept on disk is deleted. A scan under way runs to its end, and its result
- *  is dropped. Saved scans and reviews stay, so a recording added again is not scanned again. */
+ *  and every recording kept on disk is deleted, copies included. A scan under way runs to its end,
+ *  and its result is dropped. Saved scans and reviews stay, so a recording added again is not
+ *  scanned again. */
 export function clearList() {
   stopDownload?.abort();
   first = [];
   chunks = 0;
   openKey = undefined;
+  held = new Set();
   set({ recs: [], locked: [], chunk: 1, skipped: 0 });
   void keepOnly(new Set());
 }
@@ -439,6 +537,10 @@ export function clearList() {
 
 /** The recording open in the viewer, by key: a reload opens it again. */
 let openKey: string | undefined;
+
+/** The copies (copyName) kept for recordings in folders the browser must be allowed to read
+ *  again (locked), which have no file to name them by yet. */
+let held = new Set<string>();
 
 export function rememberOpen(id: string) {
   const r = recById(id);
@@ -461,12 +563,16 @@ function sessionNow(): Session {
     return i < 0 ? roots.push(root) - 1 : i;
   };
   const list: Session["recs"] = [];
+  const copies = new Set(held);
   for (const r of recs().recs) {
     if (r.archived) list.push({ archived: r.archived, chunk: r.chunk! });
-    else if (r.root) list.push({ root: rootOf(r.root), path: r.path });
+    else if (r.root) {
+      list.push({ root: rootOf(r.root), path: r.path });
+      copies.add(copyName(r));
+    }
   }
   for (const { root, paths } of recs().locked) for (const path of paths) list.push({ root: rootOf(root), path });
-  return { recs: list, roots, chunk: recs().chunk, open: openKey };
+  return { recs: list, roots, chunk: recs().chunk, open: openKey, copies: [...copies] };
 }
 
 useRecs.subscribe((now, before) => {
@@ -474,22 +580,26 @@ useRecs.subscribe((now, before) => {
 });
 
 /** Puts a saved list back (session.ts): the chunks under review and ahead take their audio from
- *  disk, the rest of the disk is cleared, and saved scans come back (`scans`, once the model is
- *  loaded). */
-export async function restoreList(items: Omit<Rec, "id">[], chunk: number, locked: Locked[], open?: string) {
+ *  disk, and so do recordings from the computer their copies; the rest of the disk is cleared
+ *  (the copies saved with the list, `copies`, stay while a folder is locked), and saved scans come
+ *  back (`scans`, once the model is loaded). */
+export async function restoreList(items: Omit<Rec, "id">[], chunk: number, locked: Locked[], copies: string[], open?: string) {
   chunks = Math.max(0, ...items.map((r) => r.chunk ?? 0));
   openKey = open;
-  const keepNames = new Set<string>();
+  held = new Set(locked.length ? copies : []);
+  const keepNames = new Set(held);
   const fresh = await Promise.all(items.map(async (r): Promise<Rec> => {
     const rec: Rec = { ...r, id: `rec${++counter}` };
     if (r.chunk !== undefined && r.chunk >= chunk && r.chunk <= chunk + 1) {
       keepNames.add(keptName(r.archived!));
       rec.file = (await kept(r.archived!)) ?? undefined;
     }
+    if (!r.archived) keepNames.add(copyName(rec));
     return rec;
   }));
   void keepOnly(keepNames);
   set({ recs: fresh, chunk, locked });
+  askToWriteInto(fresh);
   return { fresh, scans: restore(fresh, false) };
 }
 
