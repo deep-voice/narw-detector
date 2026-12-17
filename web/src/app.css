@@ -200,9 +200,15 @@ input[type="range"] { width: 100%; accent-color: var(--amber); margin: 0; }
 .sheet.arch { width: min(640px, 100%); }
 .sheet.guide { width: min(620px, 100%); }
 .sheet.guide:has(.howto) { max-height: 84vh; }
-.howto + .howto { padding-top: 14px; }
-.howto ul { list-style: disc; margin: 0; padding: 0 0 0 18px; max-height: none; overflow: visible; }
-.howto b { color: var(--fg); font-weight: 600; }
+.flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.flow .step { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--ink-1); }
+.flow .step + .step::before { content: "→"; position: absolute; left: -15px; top: 18px; color: var(--dim); }
+.flow svg { width: 22px; height: 22px; fill: none; stroke: var(--amber); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.flow b { color: var(--fg); font-weight: 600; }
+.flow.tips .step + .step::before { content: none; }
+.howto .h2b { margin-top: 16px; }
+.flow span { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.gfoot { margin: 14px 0 2px !important; font-size: 12.5px; }
 .apath { display: flex; align-items: center; gap: 4px; padding-left: 8px; border-bottom: 1px solid var(--line); }
 .apath input { flex: 1; min-width: 0; border: 0; font: 13px var(--font-mono); padding: 14px 12px 14px 4px; }
 .apath .ib:disabled { opacity: .35; }
@@ -231,8 +237,6 @@ input[type="range"] { width: 100%; accent-color: var(--amber); margin: 0; }
 .btn.link, button.link { padding: 0; border: 0; background: none; color: var(--fg); text-decoration: underline; cursor: pointer; font: inherit; }
 .howto { padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }
 .howto h2 { margin: 0 0 8px; font: 600 17px var(--font-display); }
-.howto ol { margin: 0; padding-left: 18px; }
-.sheet .howto li { display: list-item; padding: 3px 0; border-radius: 0; cursor: default; color: var(--muted); line-height: 1.55; }
 .toast { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 12px); background: var(--fg); color: var(--ink-0); font-weight: 500; border-radius: 99px; padding: 6px 14px; opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; z-index: 30; max-width: 80vw; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 

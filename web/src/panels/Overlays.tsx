@@ -70,47 +70,65 @@ function PaletteSheet() {
 
 /** The guide: how the app is used from start to end, then every key. Opened by ? (top right, or
  *  the key) and from the start page; docs/web.md says the same at length. */
+const Icon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 16 16" className="line" aria-hidden="true"><path d={d} /></svg>
+);
+
 export function Help() {
   const open = useApp((s) => s.help);
-  const keys = useApp((s) => Math.min(s.labels.length, 9));
   if (!open) return null;
   return (
     <div className="veil" onClick={(e) => e.target === e.currentTarget && ui({ help: false })}>
       <div className="sheet guide" role="dialog" aria-label="How to use the detector">
         <div className="howto">
           <h2>How it works</h2>
-          <ol>
-            <li><b>Add recordings.</b> Drop WAV, FLAC or AIFF files, or a folder, anywhere on the page, or
-              choose them, or pick them from NOAA's archive. Nothing is uploaded: it all runs in this browser.</li>
-            <li><b>Let it scan.</b> One recording at a time, about a minute for 4 hours of audio. Each row
-              then shows its number of calls; <i>With calls</i> lists only those with some.</li>
-            <li><b>Review.</b> Click a recording. <kbd>J</kbd> next detection, <kbd>Space</kbd> play,
-              {" "}<kbd>A</kbd> accept, <kbd>X</kbd> reject, <kbd>1</kbd>–<kbd>{keys}</kbd> label. Drag on the
-              spectrogram to mark a call the model missed.</li>
-            <li><b>Download the tables.</b> <i>Reviewed table</i> (top right) for the open recording, or
-              {" "}<i>Download all</i> below the list. Chrome and Edge can save them into your folder.</li>
-          </ol>
-        </div>
-        <div className="howto">
-          <h2>The tables</h2>
-          <p>The <b>scan table</b> (a row's download button) has the model's detections at the threshold.
-            The <b>reviewed table</b> adds every detection you judged and every box you drew, each with its
-            label (<i>Tags</i>), <i>Status</i> (accepted, rejected or unreviewed) and note: rejected ones stay,
-            marked rejected. Both come for Raven Pro or Raven Annotate, as <i>Tables for</i> below the list
-            is set.</p>
-        </div>
-        <div className="howto">
-          <h2>Good to know</h2>
-          <ul>
-            <li>The threshold (<i>Models</i> tab) sets which detections count, in the call counts and the
-              tables. <i>Reset</i> goes back to the model's, 0.5926.</li>
-            <li><i>+ Add a label</i> (<i>Call</i> tab) adds a label of your own; the × on a label takes it
-              off the list.</li>
-            <li>Scans and reviews are saved in this browser, and the list comes back after a reload.</li>
-            <li>Slow? A private window runs the model on one core. <i>Report a bug</i> shows it as
-              {" "}<i>Threads</i>.</li>
-            <li>Something wrong? <button className="link" onClick={() => ui({ help: false, report: true })}>Report a bug</button></li>
-          </ul>
+          <div className="flow">
+            <div className="step">
+              <Icon d="M1.5 4.5v8h13v-6.5h-6l-1.5-1.5z" />
+              <b>1 · Add</b>
+              <span>Drop files or a folder anywhere</span>
+            </div>
+            <div className="step">
+              <Icon d="M1 8h2.5l1.5-4.5 2.5 9 2-6.5 1.5 2H15" />
+              <b>2 · Scan</b>
+              <span>Runs by itself and counts the calls</span>
+            </div>
+            <div className="step">
+              <Icon d="M3 8.5l3 3 7-7" />
+              <b>3 · Review</b>
+              <span>Listen, then accept, reject or label</span>
+            </div>
+            <div className="step">
+              <Icon d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" />
+              <b>4 · Download</b>
+              <span>Tables for Raven Pro or Annotate</span>
+            </div>
+          </div>
+          <h2 className="h2b">On screen</h2>
+          <div className="flow tips">
+            <div className="step">
+              <Icon d="M1.5 5h4v6h-4zM6 5h4v6H6zM10.5 5h4v6h-4z" />
+              <b>Bottom strip</b>
+              <span>Every detection and its score: click one</span>
+            </div>
+            <div className="step">
+              <Icon d="M2 4l5 4-5 4zM8.5 4l5 4-5 4z" />
+              <b>Speed</b>
+              <span>1× to 8×: faster is easier to hear</span>
+            </div>
+            <div className="step">
+              <Icon d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11M5 3v3M10 6.5v3M7 10v3" />
+              <b>Call · Display</b>
+              <span>The call's details; how the picture looks</span>
+            </div>
+            <div className="step">
+              <Icon d="M1 13c3 0 3-9 7-9s4 9 7 9M1 7.5h2M5 7.5h2M9 7.5h2M13 7.5h2" />
+              <b>Threshold</b>
+              <span>Models tab: which detections count</span>
+            </div>
+          </div>
+          <p className="gfoot">Nothing is uploaded; scans and reviews stay in this browser.{" "}
+            <button className="link" onClick={() => ui({ help: false, report: true })}>Report a bug</button></p>
         </div>
         <div className="keys">
           <h2>Keyboard</h2>
