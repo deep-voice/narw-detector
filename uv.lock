@@ -2546,7 +2546,7 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.12" },
     { name = "seaborn", marker = "extra == 'demo'", specifier = ">=0.12" },
     { name = "soundfile", specifier = ">=0.12" },
-    { name = "torch", specifier = ">=2.2" },
+    { name = "torch", specifier = ">=2.2,<2.16" },
     { name = "tqdm", specifier = ">=4.66" },
 ]
 provides-extras = ["mine", "onnx", "dev", "demo"]

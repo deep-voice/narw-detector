@@ -17,7 +17,9 @@ authors = [
 ]
 keywords = ["bioacoustics", "passive acoustic monitoring", "right whale", "sound event detection"]
 dependencies = [
-  "torch>=2.2",
+  # Below 2.16, which drops torch.jit.trace: narw-raven packages the model as TorchScript, the
+  # only format Raven Intelligence reads.
+  "torch>=2.2,<2.16",
   "numpy>=1.26",
   "scipy>=1.12",
   "soundfile>=0.12",
