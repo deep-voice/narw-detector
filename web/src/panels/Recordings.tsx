@@ -176,6 +176,7 @@ export function Recordings() {
             <svg viewBox="0 0 16 16" className="line"><path d="M4.5 12.5h7a3 3 0 0 0 .4-6 4 4 0 0 0-7.7 1A2.5 2.5 0 0 0 4.5 12.5z" /></svg>
             NOAA's archive
           </button>
+          <span className="rdrop">or drop files or a folder anywhere</span>
         </div>
       </div>
       <div className="rfoot">
