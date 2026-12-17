@@ -18,11 +18,14 @@ export interface Prefs {
   louderDb: number;
   /** Where each recently opened recording was left, oldest first. */
   views: Record<string, ViewRange>;
+  /** The labels offered for a box, in order: keys 1-9 pick the first nine. */
+  labels: string[];
 }
 
 const VIEWS_KEPT = 50;
 const defaults: Prefs = {
   nfft: 512, overlap: 0.875, window: "hann", pad: 2, cmap: "magma", playSpeed: 2, louderDb: 0, views: {},
+  labels: ["upcall", "possible", "humpback", "fin", "gunshot", "noise"],
 };
 
 export const prefs: Prefs = { ...defaults };

@@ -13,7 +13,7 @@ import { TopBar } from "./panels/TopBar";
 import { Stage } from "./stage/Stage";
 import { view } from "./stage/view";
 import { flushPrefs } from "./prefs";
-import { app, editBox, LABELS, saveView, select, selected, ui, undo } from "./store";
+import { app, editBox, saveView, select, selected, ui, undo } from "./store";
 
 function onKey(e: KeyboardEvent) {
   const mod = e.metaKey || e.ctrlKey;
@@ -70,9 +70,9 @@ function onKey(e: KeyboardEvent) {
   if (run) {
     e.preventDefault();
     run();
-  } else if (/^[1-9]$/.test(key) && LABELS[+key - 1]) {
+  } else if (/^[1-9]$/.test(key) && s.labels[+key - 1]) {
     const b = selected(app());
-    if (b && b.src !== "ref") editBox(b, { label: LABELS[+key - 1] });
+    if (b && b.src !== "ref") editBox(b, { label: s.labels[+key - 1] });
   }
 }
 

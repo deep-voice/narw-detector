@@ -172,7 +172,7 @@ export const KEY_HELP: [string, string][] = [
   ["J / K", "Fly to the next or previous detection"],
   ["N", "Next unreviewed"],
   ["A / X", "Accept or reject, then advance"],
-  ["1 – 8", "Label the selection"],
+  ["1 – 9", "Label the selection"],
   ["Space", "Play the selection, or from the cursor"],
   ["Drag", "Mark a call the model missed"],
   ["Double-click", "Box a call from its energy"],

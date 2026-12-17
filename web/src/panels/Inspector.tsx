@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { exportRaven, goNextUnreviewed, setBand, toggleFlat, togglePlay, verdict } from "../actions";
 import { clamp, fmtTime } from "../lib/geometry";
 import { COLORMAPS, paintPatch } from "../lib/pixels";
@@ -6,10 +6,10 @@ import { useMeasure } from "../measure";
 import { colorOf } from "../stage/controller";
 import { view } from "../stage/view";
 import {
+  addLabel,
   autoLevel,
   boxesOf,
   editBox,
-  LABELS,
   liveOf,
   runModel,
   select,
@@ -25,6 +25,7 @@ import {
   useApp,
   type Box,
   refColor,
+  removeLabel,
 } from "../store";
 import { cropRegion, lutFor, usePatch } from "./Thumb";
 
@@ -185,13 +186,7 @@ function CallCard({ box }: { box: Box }) {
       ) : null}
       {!ref && (
         <>
-          <div className="labels">
-            {LABELS.map((l, i) => (
-              <button key={l} className={box.label === l ? "on" : ""} onClick={() => editBox(box, { label: l })}>
-                {l}<kbd>{i + 1}</kbd>
-              </button>
-            ))}
-          </div>
+          <Labels box={box} />
           <textarea rows={2} placeholder="Add a note" aria-label="Note" defaultValue={box.note}
             onBlur={(e) => e.target.value !== box.note && editBox(box, { note: e.target.value })} />
           <button className="chip" style={{ justifyContent: "center" }} onClick={() => void tighten()}>
@@ -203,6 +198,47 @@ function CallCard({ box }: { box: Box }) {
         {!mine && <button className="a" onClick={() => verdict("ok")}>{ref ? "Adopt" : "Accept"} <kbd>A</kbd></button>}
         <button className="x" onClick={() => verdict("no")}>{mine ? "Remove" : ref ? "Dismiss" : "Reject"} <kbd>X</kbd></button>
       </div>
+    </div>
+  );
+}
+
+/** The box's label: one from the list (keys 1-9 pick the first nine), or a new one, added to the
+ *  list. A label taken off the list stays on the boxes that have it, and shows on theirs. */
+function Labels({ box }: { box: Box }) {
+  const labels = useApp((s) => s.labels);
+  const [adding, setAdding] = useState(false);
+  const shown = labels.includes(box.label) ? labels : [...labels, box.label];
+  const add = (name: string) => {
+    const label = addLabel(name);
+    if (label) editBox(box, { label });
+    setAdding(false);
+  };
+  return (
+    <div className="labels">
+      {shown.map((l, i) => {
+        const listed = i < labels.length;
+        return (
+          <div key={l} className={`lab${box.label === l ? " on" : ""}`}>
+            <button onClick={() => editBox(box, { label: l })} title={listed ? undefined : "Not in your list of labels"}>
+              <span>{l}</span>{listed && i < 9 && <kbd>{i + 1}</kbd>}
+            </button>
+            {listed && l !== "upcall" && (
+              <button className="del" title={`Take "${l}" off the list (boxes keep their labels)`}
+                aria-label={`Remove the label ${l}`} onClick={() => removeLabel(l)}>×</button>
+            )}
+          </div>
+        );
+      })}
+      {adding ? (
+        <input className="lab-new" autoFocus maxLength={30} placeholder="New label, then Enter" aria-label="New label"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") add(e.currentTarget.value);
+            if (e.key === "Escape") setAdding(false);
+          }}
+          onBlur={() => setAdding(false)} />
+      ) : (
+        <button className="lab-add" onClick={() => setAdding(true)}>+ Add a label</button>
+      )}
     </div>
   );
 }

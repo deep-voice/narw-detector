@@ -70,6 +70,7 @@ function PaletteSheet() {
 
 export function Help() {
   const open = useApp((s) => s.help);
+  const keys = useApp((s) => Math.min(s.labels.length, 9));
   if (!open) return null;
   return (
     <div className="veil" onClick={(e) => e.target === e.currentTarget && ui({ help: false })}>
@@ -78,7 +79,7 @@ export function Help() {
           <h2>Reviewing</h2>
           <ol>
             <li><kbd>J</kbd> next detection, <kbd>Space</kbd> play</li>
-            <li><kbd>A</kbd> accept, <kbd>X</kbd> reject, <kbd>1</kbd>–<kbd>8</kbd> label</li>
+            <li><kbd>A</kbd> accept, <kbd>X</kbd> reject, <kbd>1</kbd>–<kbd>{keys}</kbd> label</li>
             <li>Drag to mark a missed call</li>
             <li>Reviewed table: top right. Reviews are saved in this browser.</li>
             <li>Something wrong? <button className="link" onClick={() => ui({ help: false, report: true })}>Report a bug</button></li>

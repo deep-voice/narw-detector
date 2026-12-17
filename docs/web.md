@@ -110,7 +110,10 @@ the line under it, and the strip at the bottom has a picture of each detection.
   histogram), its colors and its FFT. `L` levels it automatically, from the noise floor; stretches
   of digital silence (samples that do not change) are left out.
 - The *Call* tab measures the selected box: its peak frequency, its sweep (the median slope of
-  its frequency contour, in Hz/s) and how far its peak is above the noise.
+  its frequency contour, in Hz/s) and how far its peak is above the noise. It also labels the box: keys
+  `1`–`9` pick from the list (upcall, possible, humpback, fin, gunshot and noise to start), *+ Add
+  a label* adds one of your own, and the × on a label (shown on hover) takes it off the list. The
+  browser remembers the list; a box keeps its label when the label leaves the list.
 - `?` lists every key, and `⌘K` (`Ctrl+K`) searches every action.
 - *Report a bug* (top right) opens a GitHub issue, or an email (in Gmail, in the computer's email
   app, or copied to send from any other), with what the app knows filled in: its version, the

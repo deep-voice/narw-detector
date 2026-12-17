@@ -41,7 +41,6 @@ export interface Box extends BoxGeom {
   below: boolean;
 }
 
-export const LABELS = ["upcall", "possible", "humpback", "fin", "gunshot", "other", "unsure", "noise"];
 const RANGE_DB = 45;
 
 const hopOf = (nfft: number, overlap: number) => Math.max(1, Math.round(nfft * (1 - overlap)));
@@ -79,6 +78,8 @@ export interface AppState {
   report: boolean;
   /** NOAA's archive, open to choose recordings from. */
   archive: boolean;
+  /** The labels offered for a box (prefs.labels). */
+  labels: string[];
   toast: { msg: string; n: number };
   stamps: number[];
 }
@@ -114,6 +115,7 @@ export const useApp = create<AppState>(() => ({
   help: false,
   archive: false,
   report: false,
+  labels: prefs.labels,
   toast: { msg: "", n: 0 },
   stamps: [],
 }));
@@ -482,6 +484,24 @@ export function editBox(b: Box, patch: Partial<BoxGeom> & { label?: string; note
   const { ann } = app();
   if (b.src === "user") commit(withMark(ann, b.id, patch));
   else if (b.src === "model") commit(withReview(ann, b.id, patch));
+}
+
+/** Adds a label to the list and returns it; one already there (in any case) is returned as it is. */
+export function addLabel(name: string) {
+  const label = name.trim().replace(/\s+/g, " ");
+  const had = app().labels.find((l) => l.toLowerCase() === label.toLowerCase());
+  if (had || !label) return had;
+  const labels = [...app().labels, label];
+  savePrefs({ labels });
+  set({ labels });
+  return label;
+}
+
+/** Takes a label off the list. The boxes that have it keep it. */
+export function removeLabel(label: string) {
+  const labels = app().labels.filter((l) => l !== label);
+  savePrefs({ labels });
+  set({ labels });
 }
 
 const newId = () => `mark:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
