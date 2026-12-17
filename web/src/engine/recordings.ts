@@ -401,13 +401,21 @@ async function restore(fresh: Rec[], moveOn = true) {
   else next();
 }
 
+/** The copy lookups (findCopies) not yet done, by recording id: an opening waits for its
+ *  recording's (fileOf), or it reads the original while its copy is being found. */
+const lookups = new Map<string, Promise<void>>();
+
 /** Recordings from the computer take the 2 kHz copies kept by an earlier scan or opening: in their
- *  folder, else in the browser's storage. A copy of an earlier version of the file is not taken. */
-async function findCopies(fresh: Rec[]) {
-  const local = fresh.filter((r) => !r.archived);
-  const found = await Promise.all(local.map(async (r) => [r.id, await copyFor(r)] as const));
-  const copies = new Map(found.filter(([, copy]) => copy));
-  if (copies.size) set((s) => ({ recs: s.recs.map((r) => (copies.has(r.id) ? { ...r, copy: copies.get(r.id)! } : r)) }));
+ *  folder, else in the browser's storage. A copy of an earlier version of the file is not taken,
+ *  and one that cannot be read is not either. */
+function findCopies(fresh: Rec[]) {
+  return Promise.all(fresh.filter((r) => !r.archived).map((r) => {
+    const lookup = copyFor(r)
+      .then((copy) => { if (copy && recById(r.id)) update(r.id, { copy }); }, () => {})
+      .finally(() => lookups.delete(r.id));
+    lookups.set(r.id, lookup);
+    return lookup;
+  }));
 }
 
 async function copyFor(r: Rec) {
@@ -470,11 +478,12 @@ export function addArchived(files: ArchiveFile[]) {
 /** The recording's file. Opening one in a later chunk of NOAA's archive moves on to that chunk.
  *  One not yet downloaded is downloaded before the others; one whose audio was let go is
  *  downloaded again. */
-export function fileOf(id: string): Promise<File> {
+export async function fileOf(id: string): Promise<File> {
   const wanted = recById(id);
   if (wanted?.state === "waiting") first = [id, ...first.filter((x) => x !== id)];
   if (wanted?.chunk !== undefined && wanted.chunk > recs().chunk) reviewChunk(wanted.chunk);
   else next();
+  await lookups.get(id);
   return new Promise((resolve, reject) => {
     const settled = () => {
       const r = recById(id);
